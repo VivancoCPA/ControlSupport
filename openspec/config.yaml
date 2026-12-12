@@ -1,0 +1,86 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  PROYECTO
+  Sistema de Gestión de Inventario, Solicitudes, Préstamos e Incidencias para el área de Soporte IT
+  de un depósito de minerales (recepción, despachos, humedades, laboratorio, balanza). Es
+  multiempresa (~4 empresas, ~4 locations, ~200 usuarios), se despliega on-premise y está en
+  zona horaria America/Lima. Es un proyecto nuevo (greenfield): el código se construye por
+  cambios OpenSpec siguiendo el backlog.
+
+  ESTRUCTURA DEL REPOSITORIO (raíz = ControlnventarioSupport/)
+  - Angular/ControlSupport/: frontend. YA EXISTE (ng new, Angular 22.3, Tailwind v4 con @tailwindcss/postcss,
+    Prettier y Vitest). Nunca recrearlo; modificarlo en su lugar.
+  - NetCore/: backend .NET 10. Solución ControlSupport.slnx con ControlSupport.Api,
+    ControlSupport.UnitTests y ControlSupport.IntegrationTests (se crea en F0-1).
+  - docs/ (requisitos), openspec/ (specs y cambios), deploy/ (docker compose, nginx).
+
+  FUENTES DE REQUISITOS (leer antes de proponer; son la entrada, NO specs vigentes)
+  - docs/openspec/BACKLOG_CAMBIOS.md: lista ordenada de cambios. Cada propuesta corresponde a UNA entrada.
+  - docs/openspec/CAPACIDADES.md: catálogo cerrado de nombres de capability (specs/<capability>/).
+  - docs/SRS.md: requisitos RF-* / RNF-* y supuestos (§17). Ante una contradicción, manda el SRS.
+  - docs/HISTORIAS_USUARIO.md: historias HU-* con criterios de aceptación CA (base de los escenarios).
+  - docs/DIAGRAMAS.md: flujos y máquinas de estado en Mermaid. Las transiciones deben coincidir.
+  - docs/MODELO_DATOS.md: tablas, enums, parámetros e invariantes (§10).
+  - docs/ARQUITECTURA.md: stack, JWT, diseño de la API, SQL injection y configuración.
+  - docs/GUIA_FRONTEND.md + docs/DESIGN-airtable.md: UI, tokens, modo oscuro, i18n, fechas y toasts.
+  - CLAUDE.md: principios de código y reglas que nunca se rompen.
+
+  STACK (para design.md y tasks.md; nunca en spec.md)
+  - Backend: .NET 10 LTS, ASP.NET Core Minimal APIs, Vertical Slice (Features/<Modulo>/<CasoDeUso>/),
+    EF Core 10 + Npgsql, PostgreSQL 17, JWT Bearer + refresh token rotativo, FluentValidation,
+    OpenAPI 3.1 + Scalar, /api/v1, ProblemDetails con code estable, Hangfire, MailKit. Sin MediatR ni AutoMapper.
+  - Frontend: Angular 22 + TypeScript strict, CLI con builder application (esbuild + Vite), CSR,
+    Tailwind v4, spartan/ui (shadcn para Angular), Transloco (es por defecto, en), date-fns,
+    toasts con hlm-sonner, PWA + Dexie, config en tiempo de ejecución (public/config/config.json).
+  - Calidad: ESLint + Prettier; dotnet format + analizadores; xUnit + Testcontainers; Playwright.
+
+  ESTADO DE DECISIONES
+  - App móvil: V2 (fuera de alcance). Terceros: solo consulta en V1. Fechas dd/MM/yyyy en es y en.
+  - Pendientes que no bloquean (usar la recomendación y marcar TODO): SO del servidor, librería PDF,
+    SMTP, impresora de etiquetas, valor de UMBRAL_MONTO_GERENCIA.
+
+rules:
+  proposal:
+    - Cada propuesta implementa exactamente UNA entrada de docs/openspec/BACKLOG_CAMBIOS.md; usar su change-id como nombre del cambio.
+    - "En Why, citar la entrada del backlog y los IDs de origen: RF-*, RNF-*, HU-* y las secciones de DIAGRAMAS.md."
+    - Usar solo nombres de capability de docs/openspec/CAPACIDADES.md. Si se necesita una nueva, proponerla explícitamente y actualizar el catálogo en el mismo cambio.
+    - Clasificar como Modified Capabilities las capacidades que el backlog indica como modificadas, si ya existen en openspec/specs/.
+    - Incluir una sección "Fuera de alcance" basada en el backlog, sobre todo lo que llega en fases posteriores.
+    - "Si se detecta una ambigüedad que cambia el comportamiento observable, preguntar antes de crear el cambio; no inventar reglas de negocio."
+  specs:
+    - Escribir comportamiento observable en español; los encabezados (Requirement, Scenario, ADDED/MODIFIED/REMOVED) y SHALL/MUST quedan en inglés.
+    - El texto de cada Requirement usa SHALL o MUST y termina citando su origen entre paréntesis, por ejemplo (RF-KAR-01, HU-KAR-02).
+    - Cada criterio de aceptación (CA) de las HU del cambio se convierte en al menos un Scenario con WHEN/THEN (AND opcional).
+    - "Incluir escenarios negativos: permisos (403), aislamiento entre empresas, validaciones, conflictos de estado y concurrencia de stock cuando apliquen."
+    - Las transiciones de estado deben coincidir con docs/DIAGRAMAS.md; las transiciones no permitidas se especifican como escenarios de rechazo.
+    - "Referenciar plazos y umbrales por el nombre de su parámetro (por ejemplo PLAZO_REPORTE_INCIDENCIA_HORAS) e indicar su valor inicial solo como ejemplo."
+    - "No mencionar clases, librerías, tablas ni frameworks: eso va en design.md."
+    - Los códigos de error de negocio expuestos por la API (por ejemplo STOCK_INSUFICIENTE) son parte del contrato y deben aparecer en los escenarios.
+  design:
+    - Seguir docs/ARQUITECTURA.md, docs/GUIA_FRONTEND.md y CLAUDE.md; justificar cualquier desviación como Decision con alternativas.
+    - "Listar: endpoints (método, ruta /api/v1, request/response, códigos de error), cambios de esquema y migraciones (según MODELO_DATOS.md), permisos por rol, pantallas y rutas Angular, claves i18n nuevas y parámetros usados."
+    - "Para flujos con estados o varios actores, incluir o reutilizar un diagrama Mermaid de docs/DIAGRAMAS.md."
+    - "Cubrir de forma explícita: transacción y bloqueo de stock, aislamiento por empresa_id, auditoría, prevención de SQL injection e idempotencia cuando aplique."
+  tasks:
+    - "Agrupar en: 1 Base de datos y dominio, 2 API, 3 Frontend, 4 Pruebas, 5 Documentación."
+    - Cada tarea indica cómo verificarse (prueba, comando u comportamiento observable) y cabe en una sesión de trabajo.
+    - "Todo flujo que mueva stock o cambie estados tiene una prueba de integración con PostgreSQL real (Testcontainers) e incluye las invariantes de MODELO_DATOS.md §10 que apliquen."
+    - "Las tareas de frontend incluyen: textos en es.json y en.json, verificación en tema claro y oscuro, y formato de fecha dd/MM/yyyy."
+    - Incluir una tarea final que ejecute dotnet build, dotnet test, dotnet format --verify-no-changes, npm run lint, npm run format:check y npm test sin errores.
+    - Incluir una tarea para actualizar docs/ si el cambio altera un requisito, un diagrama o el modelo de datos.
+
+operations:
+  apply:
+    guidance:
+      - Implementar solo lo que está en tasks.md del cambio activo; si aparece trabajo extra, proponerlo como un cambio nuevo.
+      - Respetar las reglas que nunca se rompen de CLAUDE.md (kardex inmutable, saldos no negativos, aislamiento por empresa, nada de FromSqlRaw, tokens fuera de localStorage, textos vía i18n).
+      - Marcar una tarea como hecha solo cuando su verificación pasa.
+  archive:
+    guidance:
+      - Antes de archivar, confirmar que todas las tareas están marcadas y que la suite completa de lint y pruebas pasa.
+      - Resumir qué capabilities quedaron actualizadas en openspec/specs/.
