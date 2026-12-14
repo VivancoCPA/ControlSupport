@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="ControlSupport.Api/ControlSupport.Api.csproj" />
+  <Project Path="ControlSupport.IntegrationTests/ControlSupport.IntegrationTests.csproj" />
+  <Project Path="ControlSupport.UnitTests/ControlSupport.UnitTests.csproj" />
+</Solution>

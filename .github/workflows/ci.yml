@@ -1,0 +1,72 @@
+# Verificación de cada integración (design D15). Los pasos son los mismos comandos que se corren en local.
+# TODO(D-06): confirmar el repositorio remoto; si no es GitHub, solo cambia este archivo.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (.NET)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: NetCore
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: NetCore/global.json
+
+      - name: Restaurar
+        run: dotnet restore
+
+      # Incluye el analizador que prohíbe FromSqlRaw / ExecuteSqlRaw (RS0030 como error).
+      - name: Compilar
+        run: dotnet build --no-restore
+
+      - name: Verificar formato
+        run: dotnet format --verify-no-changes --no-restore
+
+      # Las pruebas de integración usan Testcontainers con el Docker del runner.
+      - name: Pruebas
+        run: dotnet test --no-build
+
+  frontend:
+    name: Frontend (Angular)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Angular/ControlSupport
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Angular/ControlSupport/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Verificar formato
+        run: npm run format:check
+
+      - name: Pruebas
+        run: npm test -- --watch=false
+
+      - name: Compilar
+        run: npm run build

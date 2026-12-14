@@ -72,12 +72,22 @@ ControlnventarioSupport/             # raíz del repo: aquí se abre Claude Code
 ├─ docs/                             # SRS, modelo, arquitectura, guía frontend, diagramas, DESIGN-airtable.md
 │  └─ openspec/                      # BACKLOG_CAMBIOS.md, CAPACIDADES.md
 ├─ openspec/                         # config.yaml, specs/, changes/ (OpenSpec)
+├─ .gitattributes                    # *.sh con fin de línea LF (corren en contenedores Linux)
+├─ .github/workflows/ci.yml          # CI: build, formato, lint y pruebas de ambas apps (D-06)
 ├─ NetCore/                          # backend .NET 10
 │  ├─ ControlSupport.slnx
+│  ├─ global.json                    # SDK fijado + runner Microsoft.Testing.Platform
+│  ├─ Directory.Build.props          # net10.0, Nullable, advertencias como errores, analizadores
+│  ├─ Directory.Packages.props       # versiones de NuGet centralizadas
+│  ├─ BannedSymbols.txt              # APIs prohibidas: FromSqlRaw / ExecuteSqlRaw (§4.3)
+│  ├─ .editorconfig                  # estilo verificado por dotnet format
+│  ├─ Dockerfile                     # targets: api y migraciones (bundle de EF)
 │  ├─ ControlSupport.Api/
 │  │  ├─ Program.cs
 │  │  ├─ appsettings.json / appsettings.Development.json / appsettings.Example.json
-│  │  ├─ Common/               # Result<T>, errores, paginación, ICurrentUser, IClock, auditoría
+│  │  │                         # (+ appsettings.{Entorno}.local.json opcional, ignorado por git)
+│  │  ├─ Common/               # configuración, errores, validación, paginación, idempotencia, IClock, plataforma
+│  │  │                         # (más adelante: ICurrentUser, auditoría)
 │  │  ├─ Domain/               # entidades y reglas que protegen invariantes (ServicioStock...)
 │  │  ├─ Infrastructure/       # DbContext, configuraciones EF, migraciones, archivos, correo, PDF
 │  │  └─ Features/<Modulo>/<CasoDeUso>/   # Endpoint, Request, Handler, Validator, Response
@@ -85,6 +95,7 @@ ControlnventarioSupport/             # raíz del repo: aquí se abre Claude Code
 │  └─ ControlSupport.IntegrationTests/
 ├─ Angular/
 │  └─ ControlSupport/                # frontend Angular 22 (ya creado con ng new: Tailwind v4, Prettier, Vitest)
+│     ├─ Dockerfile                  # node → nginx
 │     ├─ public/config/config.json   # configuración en tiempo de ejecución (§4.5)
 │     ├─ public/i18n/es.json, en.json
 │     ├─ src/styles.css              # Tailwind + tokens de diseño (claro/oscuro)
@@ -93,10 +104,11 @@ ControlnventarioSupport/             # raíz del repo: aquí se abre Claude Code
 │        ├─ shared/ui/   # componentes spartan/helm propios (copiados al repositorio)
 │        ├─ shared/      # utilidades de fecha, escáner, firma, pipes
 │        └─ features/<modulo>/   # pages, components, <modulo>.api.ts, <modulo>.routes.ts
-└─ deploy/ (docker-compose.yml, nginx.conf, backup/)
+└─ deploy/                          # docker-compose.yml (db, migraciones, api, web), nginx.conf,
+                                     # web/config.json, db/init/01-roles.sh, .env.example (backup/: pendiente)
 ```
 
-**Estado actual del frontend** (`ng new`, Angular 22.3): tiene Tailwind v4 vía `@tailwindcss/postcss`, Prettier (`printWidth` 100, `singleQuote`), Vitest + jsdom y TypeScript 6.0. **Falta** activar `"strict": true` en `tsconfig.json` y agregar ESLint, `prettier-plugin-tailwindcss`, spartan/ui, Transloco y `config.json` (cambio F0-1 y F0-2).
+**Estado actual del frontend** (después de F0-1): Angular 22.3 con Tailwind v4 vía `@tailwindcss/postcss`, TypeScript 6.0 con `strict` y `strictTemplates`, ESLint (`angular-eslint` + `typescript-eslint` strict + `eslint-config-prettier`), Prettier con `prettier-plugin-tailwindcss`, Vitest + jsdom, `public/config/config.json` cargado por `AppConfigService` con `provideAppInitializer`, y el script `api:types` (`openapi-typescript`; como todavía declara `typescript@^5` como peer, `package.json` tiene un `overrides` que lo resuelve con el TypeScript 6 del proyecto). **Falta** spartan/ui y Transloco (F0-2).
 
 ## 4. Decisiones transversales
 ### 4.1 Autenticación JWT Bearer
@@ -125,7 +137,7 @@ ControlnventarioSupport/             # raíz del repo: aquí se abre Claude Code
 4. Las búsquedas de texto usan `EF.Functions.ILike(campo, $"%{texto}%")`, que también se parametriza.
 5. La base de datos se usa con un **usuario de mínimo privilegio** para la aplicación (sin DDL) y un usuario aparte para las migraciones.
 6. Toda entrada se valida con FluentValidation (longitudes, formatos y enums).
-7. Hay una revisión automática en CI: un *grep* o analizador que falla el build si aparece `FromSqlRaw` o `ExecuteSqlRaw`.
+7. Revisión automática: el analizador `Microsoft.CodeAnalysis.BannedApiAnalyzers` con `NetCore/BannedSymbols.txt` convierte cualquier uso de `FromSqlRaw`, `ExecuteSqlRaw` o `ExecuteSqlRawAsync` en el error de compilación `RS0030`. Falla en el IDE, en la compilación local y en CI (se eligió en lugar de un *grep* porque también detecta alias y `using static`).
 
 ### 4.4 Otras decisiones (sin cambios desde v2.0)
 * **Multiempresa:** `empresa_id` del claim del JWT y global query filter de EF Core.
@@ -134,7 +146,7 @@ ControlnventarioSupport/             # raíz del repo: aquí se abre Claude Code
 
 ### 4.5 Configuración centralizada
 **Ningún valor de entorno se escribe en el código.**
-* **Backend:** `appsettings.json` y `appsettings.{Environment}.json`, más **variables de entorno** para los secretos (`ConnectionStrings__Default`, `Jwt__SigningKey`, `Smtp__Password`). Los secretos no se suben al repositorio; se incluye un `appsettings.Example.json`. Cada sección se enlaza a una clase con `IOptions<T>` validada al arrancar (`ValidateOnStart`).
+* **Backend:** `appsettings.json`, `appsettings.{Environment}.json` y el opcional `appsettings.{Environment}.local.json` (ignorado por git, para las contraseñas locales), más **variables de entorno** para los secretos (`ConnectionStrings__Default`, `Jwt__SigningKey`, `Smtp__Password`). Los secretos no se suben al repositorio; se incluye un `appsettings.Example.json`. Cada sección se enlaza a una clase con `IOptions<T>` validada al arrancar (`ValidateOnStart`).
 * **Frontend:** **configuración en tiempo de ejecución** en `public/config/config.json`, cargada antes del arranque con `provideAppInitializer`. Así **la misma compilación** sirve para dev, QA y producción, y en el servidor solo se reemplaza el JSON.
 
 ```json
@@ -173,7 +185,7 @@ Sin cambios: Docker Compose (`web` = Nginx con la SPA y `config.json`; `api`; `d
 | D-03 | Librería PDF | QuestPDF (con licencia) o MigraDoc |
 | D-04 | SMTP interno | — |
 | D-05 | Impresora de etiquetas | — |
-| D-06 | Repositorio y CI | — |
+| D-06 | Repositorio y CI | ✅ **Decidido (F0-1):** GitHub Actions (`.github/workflows/ci.yml`), con los mismos comandos que se corren en local. **TODO:** confirmar el repositorio remoto; si no es GitHub, solo cambia el archivo del workflow. |
 | D-07 | Terceros que consumen la API | ✅ **Decidido:** solo consulta en la V1 (*client credentials* con scopes de lectura). Falta identificar a los terceros concretos. |
 | D-08 | App móvil | ✅ **Decidido:** se construye en la **V2**. La tecnología se define al iniciar la V2. En la V1, la API se diseña para soportarla (JWT, OpenAPI, idempotencia) y la PWA cubre el trabajo sin conexión. |
 | D-09 | Formato de fecha en inglés | ✅ **Decidido:** `dd/MM/yyyy` en ambos idiomas. |

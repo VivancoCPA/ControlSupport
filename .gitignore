@@ -1,0 +1,15 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Configuración local y secretos (nunca se versionan)
+appsettings.*.local.json
+.env
+!.env.example
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

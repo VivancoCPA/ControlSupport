@@ -1,0 +1,6 @@
+# Los scripts que corren dentro de contenedores Linux deben tener fin de línea LF.
+*.sh text eol=lf
+
+# Frontend: Prettier exige LF (endOfLine por defecto). Sin esto, con core.autocrlf=true un clon en Windows
+# tendría CRLF y `npm run format:check` fallaría.
+Angular/ControlSupport/** text=auto eol=lf

@@ -42,3 +42,9 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Extensión GitHub Copilot App Modernization (local)
+.github/modernize/
+
+# Extensión GitHub Copilot App Modernization (local)
+.github/modernize/

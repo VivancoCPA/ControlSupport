@@ -1,0 +1,10 @@
+{
+  "apiBaseUrl": "/api/",
+  "apiVersion": "v1",
+  "defaultLanguage": "es",
+  "supportedLanguages": ["es", "en"],
+  "dateFormat": "dd/MM/yyyy",
+  "timeZone": "America/Lima",
+  "toastDurationMs": 4000,
+  "maxUploadSizeMb": 10
+}

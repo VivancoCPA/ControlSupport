@@ -93,6 +93,7 @@ Motor: **PostgreSQL 17+**. Convenciones:
 | `reporte_programado` | empresa_id, tipo_reporte, filtros jsonb, formato, frecuencia, destinatarios, proxima_ejecucion, activo |
 | `auditoria` | empresa_id, usuario_id, accion, entidad_tipo, entidad_id, datos_antes jsonb, datos_despues jsonb, ip, origen, fecha_hora — inmutable |
 | `operacion_offline` | clave_idempotencia (unique), usuario_id, tipo_operacion, payload jsonb, recibido_en, estado [APLICADA, CONFLICTO, RECHAZADA, RESUELTA], detalle_conflicto |
+| `idempotencia_registro` | ambito (consumidor: `anonimo` hasta F0-3, luego usuario o cliente de API), metodo, ruta, clave varchar(100), hash_peticion char(64) (SHA-256 del cuerpo), estado [EN_PROCESO, COMPLETADA], codigo_estado null, tipo_contenido null, cuerpo_respuesta bytea null, creado_en, expira_en — unique (ambito, metodo, ruta, clave); índice en expira_en. Tabla técnica global (sin `empresa_id` ni campos de auditoría); se crea en F0-1 (migración `Inicial`) |
 | `secuencia_codigo` | empresa_id, prefijo (SOL, PRE, ASG, INC, REP, BAJ, TOM, ACT), anio, ultimo_numero — formato `SOL-2026-000123` |
 
 ## 9. Parámetros iniciales

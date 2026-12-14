@@ -81,22 +81,36 @@ Si un requisito es ambiguo o contradictorio, **preguntar antes de suponer**. Si 
 - IDs: UUID v7. Códigos legibles: `SOL-2026-000123`.
 
 ## Comandos
+Verificados en F0-1. Requisitos: .NET SDK 10.0.1xx (`NetCore/global.json`), Node 24+ y Docker. **En Windows, Docker Desktop debe estar en marcha**: lo usan Testcontainers (pruebas de integración) y Compose.
+
 ```bash
-docker compose -f deploy/docker-compose.yml up -d db       # PostgreSQL local
+# Una sola vez: variables de Compose (contraseñas de PostgreSQL y de los roles). deploy/.env está ignorado por git.
+cp deploy/.env.example deploy/.env                         # y cambiar las contraseñas; si el puerto 5432 está ocupado, cambiar DB_PUERTO
 
-cd NetCore
-dotnet build && dotnet test
+# PostgreSQL local (crea los roles controlsupport_migraciones y controlsupport_app al iniciar un volumen vacío)
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d db
+
+cd NetCore                                                  # desde la raíz del repo
+dotnet build && dotnet test                                # dotnet test usa Microsoft.Testing.Platform (global.json)
 dotnet format --verify-no-changes
-dotnet ef migrations add <Nombre> -p ControlSupport.Api
-dotnet run --project ControlSupport.Api                     # http://localhost:5043
+dotnet ef migrations add <Nombre> -p ControlSupport.Api -o Infrastructure/Persistencia/Migrations
+dotnet ef database update -p ControlSupport.Api --connection "Host=localhost;Port=<DB_PUERTO>;Database=controlsupport;Username=controlsupport_migraciones;Password=<MIGRACIONES_DB_PASSWORD>"
+dotnet run --project ControlSupport.Api                     # http://localhost:5043 — Scalar en /scalar
+# La cadena de conexión local va en ControlSupport.Api/appsettings.Development.local.json (ignorado por git;
+# plantilla en appsettings.Example.json) con el rol controlsupport_app, o en la variable ConnectionStrings__Default.
 
-cd Angular/ControlSupport
+cd Angular/ControlSupport                                   # desde la raíz del repo
 npm ci
-npm start                                                   # ng serve (Vite)
-npm run lint && npm run format:check && npm test
-npm run api:types                                           # regenera los tipos desde OpenAPI
+npm start                                                   # ng serve (Vite) en http://localhost:4200
+npm run lint && npm run format:check && npm test -- --watch=false
+npm run format                                              # aplica Prettier (ordena las clases de Tailwind)
+npm run api:types                                           # con la API corriendo: regenera src/app/core/api/api-types.ts
+
+# Stack completo (db → migraciones → api → web), como en el servidor
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build   # web en http://localhost:<WEB_PUERTO> (8080)
+docker compose -f deploy/docker-compose.yml down            # agregar -v borra también los datos
 ```
-(Actualizar esta sección cuando el proyecto exista y los comandos estén verificados.)
+El CI (`.github/workflows/ci.yml`) ejecuta los mismos comandos de build, formato, lint y pruebas.
 
 ## Definición de terminado (por historia)
 - Se cumplen los criterios de aceptación de `docs/HISTORIAS_USUARIO.md`.

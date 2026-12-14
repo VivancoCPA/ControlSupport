@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/*.user
+**/appsettings.*.local.json
+ControlSupport.UnitTests/
+ControlSupport.IntegrationTests/
