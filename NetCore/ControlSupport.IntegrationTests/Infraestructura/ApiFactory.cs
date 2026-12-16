@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json;
 using ControlSupport.Api.Common.Correo;
 using ControlSupport.Api.Common.Endpoints;
-using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Infrastructure.Persistencia;
 using FluentValidation;
 using Microsoft.AspNetCore.Hosting;
@@ -30,7 +29,6 @@ public sealed class ApiFactory(
     public const string UrlWeb = "http://localhost:4200";
 
     public ContadorEjecuciones Contador => Services.GetRequiredService<ContadorEjecuciones>();
-    public EventosSeguridadEnMemoria EventosSeguridad => Services.GetRequiredService<EventosSeguridadEnMemoria>();
     public CorreosEnMemoria Correos => Services.GetRequiredService<CorreosEnMemoria>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -59,10 +57,8 @@ public sealed class ApiFactory(
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<ContadorEjecuciones>();
-            services.AddSingleton<EventosSeguridadEnMemoria>();
             services.AddSingleton<CorreosEnMemoria>();
             services.AddSingleton<IEnviadorCorreo>(proveedor => proveedor.GetRequiredService<CorreosEnMemoria>());
-            services.AddSingleton<IEventosSeguridad>(proveedor => proveedor.GetRequiredService<EventosSeguridadEnMemoria>());
             services.AddSingleton<IEndpointsAdicionales, EndpointsDePrueba>();
             services.AddScoped<IValidator<PruebaValidacionRequest>, PruebaValidacionValidator>();
             services.AddDbContext<PruebasDbContext>(opciones =>

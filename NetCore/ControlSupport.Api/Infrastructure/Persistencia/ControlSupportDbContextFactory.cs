@@ -1,3 +1,4 @@
+using ControlSupport.Api.Common.Seguridad;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -15,7 +16,7 @@ internal sealed class ControlSupportDbContextFactory : IDesignTimeDbContextFacto
         var cadenaConexion = Environment.GetEnvironmentVariable("ConnectionStrings__Default") ?? "Host=localhost";
         var opciones = new DbContextOptionsBuilder<ControlSupportDbContext>();
         ConfigurarNpgsql(opciones, cadenaConexion);
-        return new ControlSupportDbContext(opciones.Options);
+        return new ControlSupportDbContext(opciones.Options, ContextoEmpresa.ParaSistema());
     }
 
     internal static void ConfigurarNpgsql(DbContextOptionsBuilder opciones, string cadenaConexion) =>

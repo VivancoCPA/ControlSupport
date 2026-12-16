@@ -1,7 +1,9 @@
+using ControlSupport.Api.Common.Seguridad;
+
 namespace ControlSupport.Api.Infrastructure.Persistencia.Identidad;
 
 /// <summary>Sede (location) de una empresa.</summary>
-public sealed class Location
+public sealed class Location : IPerteneceEmpresa, IConCamposAuditoria
 {
     public Guid Id { get; set; }
     public Guid EmpresaId { get; set; }

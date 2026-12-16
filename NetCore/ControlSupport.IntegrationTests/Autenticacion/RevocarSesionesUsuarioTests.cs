@@ -1,6 +1,6 @@
 using System.Net;
-using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
+using ControlSupport.Api.Infrastructure.Persistencia.Transversales;
 using ControlSupport.IntegrationTests.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,8 +44,8 @@ public sealed class RevocarSesionesUsuarioTests : IDisposable
         await using var contexto = _escenario.NuevoContexto();
         (await contexto.RefreshTokens.Where(fila => fila.UsuarioId == afectado.Id).Select(fila => fila.MotivoRevocacion).ToListAsync(Cancelacion))
             .ShouldAllBe(motivo => motivo == MotivosRevocacion.RevocacionAdmin);
-        _api.EventosSeguridad.Todos.ShouldContain(evento =>
-            evento.Tipo == TipoEventoSeguridad.SesionesRevocadas && evento.UsuarioId == afectado.Id && evento.ActorId == admin.Id);
+        (await _escenario.LeerAuditoriaAsync(afectado.Id)).ShouldContain(registro =>
+            registro.Accion == AccionesAuditoria.SesionesRevocadas && registro.EntidadId == afectado.Id && registro.UsuarioId == admin.Id);
     }
 
     [Fact]

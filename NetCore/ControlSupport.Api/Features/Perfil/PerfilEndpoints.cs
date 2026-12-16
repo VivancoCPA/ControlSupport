@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ControlSupport.Api.Features.Perfil;
 
-public sealed record PerfilResponse(Guid Id, string NombreCompleto, string Email, PreferenciasResponse Preferencias);
+/// <summary>Datos del usuario, sus preferencias y los permisos del contexto activo (design D2).</summary>
+public sealed record PerfilResponse(Guid Id, string NombreCompleto, string Email, PreferenciasResponse Preferencias, IReadOnlyList<string> Permisos);
 
 public sealed record PreferenciasResponse(string Tema, string Idioma);
 
@@ -53,7 +54,8 @@ public static class PerfilEndpoints
             usuario.Id,
             usuario.NombreCompleto,
             usuario.Email,
-            new PreferenciasResponse(preferencia?.Tema ?? Temas.Sistema, preferencia?.Idioma ?? Idiomas.Espanol)));
+            new PreferenciasResponse(preferencia?.Tema ?? Temas.Sistema, preferencia?.Idioma ?? Idiomas.Espanol),
+            MatrizPermisos.PermisosDe(usuarioActual.Roles)));
     }
 
     private static async Task<NoContent> GuardarAsync(

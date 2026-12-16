@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guards';
+import { authGuard, permisoGuard } from './core/auth/auth.guards';
+import { PERMISOS } from './core/auth/permisos';
 import { AUTENTICACION_ROUTES } from './features/autenticacion/autenticacion.routes';
 import { ShellComponent } from './layout/shell.component';
 
@@ -15,6 +16,12 @@ export const routes: Routes = [
       {
         path: 'inicio',
         loadChildren: () => import('./features/inicio/inicio.routes').then((m) => m.INICIO_ROUTES),
+      },
+      {
+        path: 'auditoria',
+        canMatch: [permisoGuard(PERMISOS.AUDITORIA_LEER)],
+        loadChildren: () =>
+          import('./features/auditoria/auditoria.routes').then((m) => m.AUDITORIA_ROUTES),
       },
     ],
   },

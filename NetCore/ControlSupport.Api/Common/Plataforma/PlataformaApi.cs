@@ -1,6 +1,7 @@
 using System.Net;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
+using ControlSupport.Api.Common.Auditoria;
 using ControlSupport.Api.Common.Configuracion;
 using ControlSupport.Api.Common.Endpoints;
 using ControlSupport.Api.Common.Errores;
@@ -8,6 +9,7 @@ using ControlSupport.Api.Common.Idempotencia;
 using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Common.Tiempo;
 using ControlSupport.Api.Common.Validacion;
+using ControlSupport.Api.Features.Auditoria;
 using ControlSupport.Api.Features.Autenticacion;
 using ControlSupport.Api.Features.Perfil;
 using ControlSupport.Api.Features.Salud.ObtenerSalud;
@@ -52,9 +54,15 @@ internal static class PlataformaApi
     {
         // Fábrica con vida "scoped": el middleware de idempotencia crea su propio contexto, separado del
         // que usan los endpoints. La conexión se resuelve recién al crear el contexto (opciones validadas).
+        // Cada contexto recibe el interceptor de auditoría y aislamiento por empresa (design D4, D5).
+        services.AddSingleton<InterceptorAuditoria>();
         services.AddDbContextFactory<ControlSupportDbContext>(
-            (servicios, opciones) => ControlSupportDbContextFactory.ConfigurarNpgsql(
-                opciones, servicios.GetRequiredService<IOptions<OpcionesBaseDatos>>().Value.Default),
+            (servicios, opciones) =>
+            {
+                ControlSupportDbContextFactory.ConfigurarNpgsql(
+                    opciones, servicios.GetRequiredService<IOptions<OpcionesBaseDatos>>().Value.Default);
+                opciones.AddInterceptors(servicios.GetRequiredService<InterceptorAuditoria>());
+            },
             ServiceLifetime.Scoped);
 
         // Los endpoints reciben el contexto por inyección (uno por petición), creado por la misma fábrica.
@@ -203,6 +211,7 @@ internal static class PlataformaApi
         ObtenerSaludEndpoint.Mapear(v1);
         AutenticacionEndpoints.Mapear(v1);
         PerfilEndpoints.Mapear(v1);
+        AuditoriaEndpoints.Mapear(v1);
 
         foreach (var adicionales in app.Services.GetServices<IEndpointsAdicionales>())
         {

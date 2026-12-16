@@ -11,7 +11,8 @@
     "userMenu": "User menu",
     "navigation": "Main navigation",
     "nav": {
-      "inicio": "Home"
+      "inicio": "Home",
+      "auditoria": "Audit log"
     },
     "changeContext": "Switch company or site",
     "logout": "Sign out"
@@ -100,5 +101,60 @@
       "notAllowed": "That password is not allowed (for example, it cannot be the same as the email)."
     },
     "sessionExpired": "Your session expired. Please sign in again."
+  },
+  "acceso": {
+    "denegado": "You don't have access to that section."
+  },
+  "auditoria": {
+    "titulo": "Audit log",
+    "filtros": {
+      "desde": "From",
+      "hasta": "To",
+      "usuario": "User (name or email)",
+      "accion": "Action",
+      "entidadTipo": "Entity type",
+      "aplicar": "Search",
+      "limpiar": "Clear",
+      "todas": "All"
+    },
+    "columnas": {
+      "fecha": "Date",
+      "usuario": "User",
+      "accion": "Action",
+      "entidad": "Entity",
+      "ip": "IP",
+      "origen": "Source"
+    },
+    "acciones": {
+      "CREAR": "Created",
+      "ACTUALIZAR": "Updated",
+      "ELIMINAR": "Deleted",
+      "LOGIN_EXITOSO": "Signed in",
+      "LOGIN_FALLIDO": "Failed sign-in",
+      "CUENTA_BLOQUEADA": "Account locked",
+      "REUTILIZACION_REFRESH_TOKEN": "Session token reused",
+      "SESION_CERRADA": "Signed out",
+      "SESIONES_REVOCADAS": "Sessions revoked",
+      "CONTRASENA_RESTABLECIDA": "Password reset",
+      "CONTEXTO_CAMBIADO": "Company or site changed"
+    },
+    "origenes": {
+      "WEB": "Web",
+      "SISTEMA": "System"
+    },
+    "vacio": "No records match these filters.",
+    "detalle": {
+      "titulo": "Record details",
+      "campo": "Field",
+      "antes": "Before",
+      "despues": "After",
+      "sensible": "changed",
+      "sinUsuario": "Unknown user"
+    },
+    "paginacion": {
+      "anterior": "Previous",
+      "siguiente": "Next",
+      "resumen": "{{desde}}–{{hasta}} of {{total}}"
+    }
   }
 }

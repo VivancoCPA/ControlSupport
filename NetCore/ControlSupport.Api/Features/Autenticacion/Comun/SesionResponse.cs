@@ -1,3 +1,5 @@
+using ControlSupport.Api.Common.Seguridad;
+
 namespace ControlSupport.Api.Features.Autenticacion.Comun;
 
 /// <summary>Respuesta de login, refresh y cambio de contexto (design D13).</summary>
@@ -12,7 +14,13 @@ public sealed record SesionResponse(
 
 public sealed record UsuarioSesion(Guid Id, string NombreCompleto, string Email);
 
-/// <summary>Una empresa y sede en la que el usuario puede operar, con sus roles en esa empresa.</summary>
-public sealed record ContextoSesion(Guid EmpresaId, string EmpresaNombre, Guid LocationId, string LocationNombre, IReadOnlyList<string> Roles);
+/// <summary>
+/// Una empresa y sede en la que el usuario puede operar, con sus roles en esa empresa y los permisos que esos
+/// roles dan según la matriz vigente (design D2).
+/// </summary>
+public sealed record ContextoSesion(Guid EmpresaId, string EmpresaNombre, Guid LocationId, string LocationNombre, IReadOnlyList<string> Roles)
+{
+    public IReadOnlyList<string> Permisos => MatrizPermisos.PermisosDe(Roles);
+}
 
 public sealed record PreferenciasSesion(string Tema, string Idioma);

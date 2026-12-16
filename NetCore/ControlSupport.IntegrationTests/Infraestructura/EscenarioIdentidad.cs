@@ -4,6 +4,8 @@ using System.Text.Json;
 using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Infrastructure.Persistencia;
 using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
+using ControlSupport.Api.Infrastructure.Persistencia.Transversales;
+using Microsoft.EntityFrameworkCore;
 
 namespace ControlSupport.IntegrationTests.Infraestructura;
 
@@ -86,6 +88,16 @@ public sealed class EscenarioIdentidad(BaseDatosFixture baseDatos)
     }
 
     public ControlSupportDbContext NuevoContexto() => BaseDatosFixture.CrearContexto(baseDatos.CadenaApp);
+
+    /// <summary>Registros de auditoría de un usuario (afectado o autor), en orden de inserción.</summary>
+    public async Task<List<Auditoria>> LeerAuditoriaAsync(Guid usuarioId)
+    {
+        await using var contexto = NuevoContexto();
+        return await contexto.Auditorias.AsNoTracking()
+            .Where(registro => registro.UsuarioId == usuarioId || registro.EntidadId == usuarioId)
+            .OrderBy(registro => registro.Id)
+            .ToListAsync(Cancelacion);
+    }
 
     private async Task GuardarAsync(Action<ControlSupportDbContext> agregar)
     {

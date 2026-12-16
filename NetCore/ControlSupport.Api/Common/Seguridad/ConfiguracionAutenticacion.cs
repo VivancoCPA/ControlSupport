@@ -1,5 +1,4 @@
 using ControlSupport.Api.Common.Configuracion;
-using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
@@ -12,15 +11,15 @@ namespace ControlSupport.Api.Common.Seguridad;
 /// <summary>JWT Bearer, autorización (todo protegido por defecto) y esquema Bearer en OpenAPI (design D3).</summary>
 internal static class ConfiguracionAutenticacion
 {
-    public const string PoliticaSoloAdminSistema = "SoloAdminSistema";
     private const string EsquemaOpenApi = "Bearer";
 
     public static IServiceCollection AddAutenticacionJwt(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
         services.AddScoped<UsuarioActual>();
+        services.AddScoped<ContextoEmpresa>();
         services.AddSingleton<EmisorAccessToken>();
-        services.AddSingleton<IEventosSeguridad, EventosSeguridadEnLog>();
+        services.AddScoped<IEventosSeguridad, EventosSeguridadEnAuditoria>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
@@ -42,8 +41,13 @@ internal static class ConfiguracionAutenticacion
             });
 
         // El grupo /api/v1 exige un usuario autenticado (ProtegerPorDefecto); los públicos llevan AllowAnonymous.
-        services.AddAuthorizationBuilder()
-            .AddPolicy(PoliticaSoloAdminSistema, politica => politica.RequireRole(Roles.AdminSistema));
+        // Una política por permiso, con el mismo nombre (design D1). El token solo trae los roles de la empresa del
+        // contexto activo, así que un rol de otra empresa nunca cuenta.
+        var autorizacion = services.AddAuthorizationBuilder();
+        foreach (var (permiso, roles) in MatrizPermisos.RolesPorPermiso)
+        {
+            autorizacion.AddPolicy(permiso, politica => politica.RequireRole(roles));
+        }
 
         services.ConfigureAll<OpenApiOptions>(opciones =>
         {
@@ -83,4 +87,9 @@ internal static class ConfiguracionAutenticacion
     /// como FallbackPolicy para que una ruta inexistente siga respondiendo 404 y no 401.
     /// </summary>
     public static RouteGroupBuilder ProtegerPorDefecto(this RouteGroupBuilder grupo) => grupo.RequireAuthorization();
+
+    /// <summary>Exige un permiso de la matriz (design D1). Sin él, 403 ACCESO_DENEGADO sin ejecutar el endpoint.</summary>
+    public static TBuilder RequierePermiso<TBuilder>(this TBuilder endpoint, string permiso)
+        where TBuilder : IEndpointConventionBuilder =>
+        endpoint.RequireAuthorization(permiso);
 }

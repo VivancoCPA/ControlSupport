@@ -30,7 +30,10 @@ public sealed class ServicioSesion(
             .ToListAsync(cancellationToken);
         var empresaIds = roles.Select(rol => rol.EmpresaId).Distinct().ToList();
 
+        // Excepción explícita al filtro por empresa: los contextos del usuario cruzan empresas y el login no
+        // tiene contexto todavía. Solo se leen las sedes de las empresas donde el usuario tiene rol.
         var sedes = await baseDatos.Locations
+            .IgnoreQueryFilters([FiltrosConsulta.Empresa])
             .Where(sede => empresaIds.Contains(sede.EmpresaId) && sede.Estado == EstadoRegistro.Activo)
             .OrderBy(sede => sede.Empresa!.NombreCorto)
             .ThenBy(sede => sede.Codigo)

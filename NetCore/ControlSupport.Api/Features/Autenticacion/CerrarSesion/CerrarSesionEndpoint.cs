@@ -33,19 +33,24 @@ public static class CerrarSesionEndpoint
         {
             var hash = TokensOpacos.Hash(valor);
             var ahora = reloj.UtcNow;
-            var usuarioId = await baseDatos.RefreshTokens
+            await using var transaccion = await baseDatos.Database.BeginTransactionAsync(cancellationToken);
+            var sesion = await baseDatos.RefreshTokens
                 .Where(fila => fila.TokenHash == hash && fila.RevocadoEn == null)
-                .Select(fila => (Guid?)fila.UsuarioId)
+                .Select(fila => new { fila.UsuarioId, fila.EmpresaId })
                 .SingleOrDefaultAsync(cancellationToken);
             var revocados = await baseDatos.RefreshTokens
                 .Where(fila => fila.TokenHash == hash && fila.RevocadoEn == null)
                 .ExecuteUpdateAsync(fila => fila
                     .SetProperty(token => token.RevocadoEn, ahora)
                     .SetProperty(token => token.MotivoRevocacion, MotivosRevocacion.Logout), cancellationToken);
-            if (revocados > 0)
+            if (revocados > 0 && sesion is not null)
             {
-                eventos.Registrar(EventoSeguridad.Crear(TipoEventoSeguridad.SesionCerrada, http, reloj, usuarioId, null));
+                eventos.Registrar(EventoSeguridad.Crear(
+                    TipoEventoSeguridad.SesionCerrada, http, reloj, sesion.UsuarioId, null, empresaId: sesion.EmpresaId));
+                await baseDatos.SaveChangesAsync(cancellationToken);
             }
+
+            await transaccion.CommitAsync(cancellationToken);
         }
 
         CookieRefresh.Borrar(http.Response);

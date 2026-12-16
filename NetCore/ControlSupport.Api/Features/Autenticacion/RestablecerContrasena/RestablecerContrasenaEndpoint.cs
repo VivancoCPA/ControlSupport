@@ -79,6 +79,7 @@ public static class RestablecerContrasenaEndpoint
         usuario.IntentosFallidos = 0;
         usuario.BloqueadoHasta = null;
         usuario.ActualizadoEn = ahora;
+        eventos.Registrar(EventoSeguridad.Crear(TipoEventoSeguridad.ContrasenaRestablecida, http, reloj, usuario.Id, usuario.Email));
         await baseDatos.SaveChangesAsync(cancellationToken);
         await baseDatos.RefreshTokens
             .Where(fila => fila.UsuarioId == usuario.Id && fila.RevocadoEn == null)
@@ -86,8 +87,6 @@ public static class RestablecerContrasenaEndpoint
                 .SetProperty(sesion => sesion.RevocadoEn, ahora)
                 .SetProperty(sesion => sesion.MotivoRevocacion, MotivosRevocacion.Restablecimiento), cancellationToken);
         await transaccion.CommitAsync(cancellationToken);
-
-        eventos.Registrar(EventoSeguridad.Crear(TipoEventoSeguridad.ContrasenaRestablecida, http, reloj, usuario.Id, usuario.Email));
         return TypedResults.NoContent();
     }
 }

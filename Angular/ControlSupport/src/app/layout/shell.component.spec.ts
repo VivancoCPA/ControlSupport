@@ -6,7 +6,14 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
 import { Session } from '../core/auth/auth.api';
 import { AuthStore } from '../core/auth/auth.store';
-import { TEST_CONTEXT, provideTestSession, testSession } from '../core/auth/auth.testing';
+import {
+  TEST_CONTEXT,
+  provideTestSession,
+  testContext,
+  testSession,
+  testSessionWithPermissions,
+} from '../core/auth/auth.testing';
+import { PERMISOS } from '../core/auth/permisos';
 import { provideTestAppConfig } from '../core/config/app-config.testing';
 import { LanguageService } from '../core/idioma/idioma.service';
 import { provideTestTransloco } from '../core/idioma/transloco.testing';
@@ -16,6 +23,7 @@ const TRANSLATIONS = {
   es: {
     'common.appName': 'Control de Inventario IT',
     'layout.nav.inicio': 'Inicio',
+    'layout.nav.auditoria': 'Auditoría',
     'layout.navigation': 'Navegación principal',
     'layout.openMenu': 'Abrir menú',
     'layout.userMenu': 'Menú de usuario',
@@ -175,5 +183,49 @@ describe('Shell y rutas', () => {
 
     expect(option).toBeDefined();
     expect(setLanguage).toHaveBeenCalledWith('en');
+  });
+});
+
+describe('Menú lateral por permiso', () => {
+  function menuLabels(harness: RouterTestingHarness): string[] {
+    const shell = harness.fixture.nativeElement as HTMLElement;
+    return [...shell.querySelectorAll('aside a')].map((link) => link.textContent?.trim() ?? '');
+  }
+
+  it('con AUDITORIA_LEER (Admin) muestra Inicio y Auditoría', async () => {
+    const { harness } = await setup(testSessionWithPermissions([PERMISOS.AUDITORIA_LEER]));
+
+    await harness.navigateByUrl('/inicio');
+
+    expect(menuLabels(harness)).toEqual(['Inicio', 'Auditoría']);
+  });
+
+  it('sin el permiso (Solicitante) solo muestra Inicio', async () => {
+    const { harness } = await setup(
+      testSessionWithPermissions(['CATALOGO_LEER', 'SOLICITUDES_CREAR']),
+    );
+
+    await harness.navigateByUrl('/inicio');
+
+    expect(menuLabels(harness)).toEqual(['Inicio']);
+  });
+
+  it('al cambiar a un contexto sin el permiso la entrada desaparece sin recargar', async () => {
+    const admin = testContext({ permisos: [PERMISOS.AUDITORIA_LEER] });
+    const solicitante = testContext({
+      empresaId: 'empresa-2',
+      locationId: 'sede-2',
+      permisos: ['CATALOGO_LEER'],
+    });
+    const { harness } = await setup(
+      testSession({ contexto: admin, contextos: [admin, solicitante] }),
+    );
+    await harness.navigateByUrl('/inicio');
+    expect(menuLabels(harness)).toContain('Auditoría');
+
+    await TestBed.inject(AuthStore).changeContext('empresa-2', 'sede-2');
+    await harness.fixture.whenStable();
+
+    expect(menuLabels(harness)).toEqual(['Inicio']);
   });
 });

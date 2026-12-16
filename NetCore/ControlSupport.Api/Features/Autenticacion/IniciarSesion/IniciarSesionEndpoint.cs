@@ -10,6 +10,7 @@ using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
 using FluentValidation;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace ControlSupport.Api.Features.Autenticacion.IniciarSesion;
@@ -64,6 +65,7 @@ public static class IniciarSesionEndpoint
         {
             HashContrasena.VerificarContraSenuelo(request.Contrasena!);
             eventos.Registrar(EventoSeguridad.Crear(TipoEventoSeguridad.LoginFallido, http, reloj, null, email));
+            await GuardarAsync(baseDatos, transaccion, cancellationToken);
             return CredencialesInvalidas();
         }
 
@@ -71,6 +73,7 @@ public static class IniciarSesionEndpoint
         {
             HashContrasena.VerificarContraSenuelo(request.Contrasena!);
             eventos.Registrar(EventoSeguridad.Crear(TipoEventoSeguridad.LoginFallido, http, reloj, usuario.Id, email));
+            await GuardarAsync(baseDatos, transaccion, cancellationToken);
             return CredencialesInvalidas();
         }
 
@@ -104,8 +107,9 @@ public static class IniciarSesionEndpoint
         usuario.IntentosFallidos = 0;
         usuario.UltimoAcceso = ahora;
         var refresh = sesiones.AgregarRefreshToken(usuario.Id, Guid.CreateVersion7(), contexto, http);
-        await baseDatos.SaveChangesAsync(cancellationToken);
-        await transaccion.CommitAsync(cancellationToken);
+        eventos.Registrar(EventoSeguridad.Crear(
+            TipoEventoSeguridad.LoginExitoso, http, reloj, usuario.Id, usuario.Email, empresaId: contexto.EmpresaId));
+        await GuardarAsync(baseDatos, transaccion, cancellationToken);
 
         CookieRefresh.Escribir(http.Response, refresh.Valor, refresh.Entidad.ExpiraEn);
         var respuesta = await sesiones.ConstruirRespuestaAsync(
@@ -123,6 +127,14 @@ public static class IniciarSesionEndpoint
             usuario.BloqueadoHasta = ahora.AddMinutes(opciones.MinutosBloqueoLogin);
             eventos.Registrar(EventoSeguridad.Crear(TipoEventoSeguridad.CuentaBloqueada, http, reloj, usuario.Id, usuario.Email));
         }
+    }
+
+    /// <summary>Confirma la transacción con los eventos registrados (design D6).</summary>
+    private static async Task GuardarAsync(
+        ControlSupportDbContext baseDatos, IDbContextTransaction transaccion, CancellationToken cancellationToken)
+    {
+        await baseDatos.SaveChangesAsync(cancellationToken);
+        await transaccion.CommitAsync(cancellationToken);
     }
 
     private static ProblemHttpResult CredencialesInvalidas() =>

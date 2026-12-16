@@ -2,6 +2,7 @@ using System.Net;
 using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Common.Tiempo;
 using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
+using ControlSupport.Api.Infrastructure.Persistencia.Transversales;
 using ControlSupport.IntegrationTests.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -57,6 +58,18 @@ public sealed class RenovarSesionTests : IDisposable
     }
 
     [Fact]
+    public async Task La_rotacion_no_genera_registros_de_cambio()
+    {
+        var (usuario, r1) = await IniciarSesionAsync();
+
+        (await _cliente.PostConCookieAsync(RutaRefresh, r1)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var contexto = _escenario.NuevoContexto();
+        (await contexto.Auditorias.CountAsync(registro => registro.EntidadTipo == "refresh_token", Cancelacion)).ShouldBe(0);
+        (await _escenario.LeerAuditoriaAsync(usuario.Id)).ShouldNotContain(registro => registro.Accion == AccionesAuditoria.Actualizar);
+    }
+
+    [Fact]
     public async Task Sin_cookie_responde_sesion_invalida()
     {
         var respuesta = await _cliente.PostConCookieAsync(RutaRefresh, cookieRefresh: null);
@@ -107,8 +120,8 @@ public sealed class RenovarSesionTests : IDisposable
         (await reutilizacion.LeerCodigoAsync()).ShouldBe("SESION_INVALIDA");
         var conR2 = await _cliente.PostConCookieAsync(RutaRefresh, r2);
         conR2.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        _api.EventosSeguridad.Todos.ShouldContain(evento =>
-            evento.Tipo == TipoEventoSeguridad.ReutilizacionRefreshToken && evento.UsuarioId == usuario.Id);
+        (await _escenario.LeerAuditoriaAsync(usuario.Id)).ShouldContain(registro =>
+            registro.Accion == AccionesAuditoria.ReutilizacionRefreshToken && registro.EntidadId == usuario.Id);
         await using var contexto = _escenario.NuevoContexto();
         (await contexto.RefreshTokens.SingleAsync(fila => fila.TokenHash == TokensOpacos.Hash(r2), Cancelacion))
             .MotivoRevocacion.ShouldBe(MotivosRevocacion.Reutilizacion);
@@ -156,7 +169,8 @@ public sealed class RenovarSesionTests : IDisposable
         logout.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         logout.LeerSetCookieRefresh().ShouldNotBeNull().ShouldContain("expires=Thu, 01 Jan 1970", Case.Insensitive);
         (await _cliente.PostConCookieAsync(RutaRefresh, r1)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        _api.EventosSeguridad.Todos.ShouldContain(evento => evento.Tipo == TipoEventoSeguridad.SesionCerrada && evento.UsuarioId == usuario.Id);
+        (await _escenario.LeerAuditoriaAsync(usuario.Id)).ShouldContain(registro =>
+            registro.Accion == AccionesAuditoria.SesionCerrada && registro.EntidadId == usuario.Id);
     }
 
     [Fact]

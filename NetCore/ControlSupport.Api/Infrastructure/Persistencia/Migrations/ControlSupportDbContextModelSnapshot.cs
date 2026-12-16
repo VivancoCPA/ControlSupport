@@ -518,6 +518,84 @@ namespace ControlSupport.Api.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ControlSupport.Api.Infrastructure.Persistencia.Transversales.Auditoria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("accion");
+
+                    b.Property<string>("DatosAntes")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("datos_antes");
+
+                    b.Property<string>("DatosDespues")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("datos_despues");
+
+                    b.Property<Guid?>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<Guid?>("EntidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entidad_id");
+
+                    b.Property<string>("EntidadTipo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("entidad_tipo");
+
+                    b.Property<DateTimeOffset>("FechaHora")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_hora");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip");
+
+                    b.Property<string>("Origen")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origen");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_auditoria");
+
+                    b.HasIndex("Accion")
+                        .HasDatabaseName("ix_auditoria_accion");
+
+                    b.HasIndex("EmpresaId", "FechaHora")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_auditoria_empresa_id_fecha_hora");
+
+                    b.HasIndex("EntidadTipo", "EntidadId")
+                        .HasDatabaseName("ix_auditoria_entidad_tipo_entidad_id");
+
+                    b.HasIndex("UsuarioId", "FechaHora")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_auditoria_usuario_id_fecha_hora");
+
+                    b.ToTable("auditoria", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_auditoria_accion", "accion IN ('CREAR', 'ACTUALIZAR', 'ELIMINAR', 'LOGIN_EXITOSO', 'LOGIN_FALLIDO', 'CUENTA_BLOQUEADA', 'REUTILIZACION_REFRESH_TOKEN', 'SESION_CERRADA', 'SESIONES_REVOCADAS', 'CONTRASENA_RESTABLECIDA', 'CONTEXTO_CAMBIADO')");
+
+                            t.HasCheckConstraint("ck_auditoria_origen", "origen IN ('WEB', 'SISTEMA')");
+                        });
+                });
+
             modelBuilder.Entity("ControlSupport.Api.Infrastructure.Persistencia.Identidad.Location", b =>
                 {
                     b.HasOne("ControlSupport.Api.Infrastructure.Persistencia.Identidad.Empresa", "Empresa")
@@ -604,6 +682,21 @@ namespace ControlSupport.Api.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_usuario_preferencia_usuario_usuario_id");
+                });
+
+            modelBuilder.Entity("ControlSupport.Api.Infrastructure.Persistencia.Transversales.Auditoria", b =>
+                {
+                    b.HasOne("ControlSupport.Api.Infrastructure.Persistencia.Identidad.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_empresa_empresa_id");
+
+                    b.HasOne("ControlSupport.Api.Infrastructure.Persistencia.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_usuario_usuario_id");
                 });
 
             modelBuilder.Entity("ControlSupport.Api.Infrastructure.Persistencia.Identidad.Usuario", b =>

@@ -154,3 +154,14 @@ export function aplicarMascara(texto: string, formato: string): string {
   }
   return resultado;
 }
+
+/**
+ * Instante UTC en que empieza un día (yyyy-MM-dd) en la zona horaria configurada, más diasDespues días.
+ * Sirve para filtrar por días: desde = inicio del primer día; hasta = inicio del día siguiente al último.
+ * Ejemplo: 2026-12-11 en America/Lima → 2026-12-11T05:00:00.000Z (con diasDespues 1 → 2026-12-12T05:00:00.000Z).
+ */
+export function inicioDelDiaEnUtc(fechaApi: string, zonaHoraria: string, diasDespues = 0): string {
+  const [anio, mes, dia] = fechaApi.split('-').map(Number);
+  const inicio = new TZDate(anio, mes - 1, dia + diasDespues, zonaHoraria);
+  return new Date(inicio.getTime()).toISOString();
+}

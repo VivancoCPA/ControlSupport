@@ -11,7 +11,8 @@
     "userMenu": "Menú de usuario",
     "navigation": "Navegación principal",
     "nav": {
-      "inicio": "Inicio"
+      "inicio": "Inicio",
+      "auditoria": "Auditoría"
     },
     "changeContext": "Cambiar empresa o sede",
     "logout": "Cerrar sesión"
@@ -100,5 +101,60 @@
       "notAllowed": "Esa contraseña no está permitida (por ejemplo, no puede ser igual al correo)."
     },
     "sessionExpired": "Tu sesión venció. Inicia sesión nuevamente."
+  },
+  "acceso": {
+    "denegado": "No tienes acceso a esa sección."
+  },
+  "auditoria": {
+    "titulo": "Auditoría",
+    "filtros": {
+      "desde": "Desde",
+      "hasta": "Hasta",
+      "usuario": "Usuario (nombre o correo)",
+      "accion": "Acción",
+      "entidadTipo": "Tipo de entidad",
+      "aplicar": "Buscar",
+      "limpiar": "Limpiar",
+      "todas": "Todas"
+    },
+    "columnas": {
+      "fecha": "Fecha",
+      "usuario": "Usuario",
+      "accion": "Acción",
+      "entidad": "Entidad",
+      "ip": "IP",
+      "origen": "Origen"
+    },
+    "acciones": {
+      "CREAR": "Creación",
+      "ACTUALIZAR": "Modificación",
+      "ELIMINAR": "Eliminación",
+      "LOGIN_EXITOSO": "Inicio de sesión",
+      "LOGIN_FALLIDO": "Inicio de sesión fallido",
+      "CUENTA_BLOQUEADA": "Cuenta bloqueada",
+      "REUTILIZACION_REFRESH_TOKEN": "Reutilización de sesión",
+      "SESION_CERRADA": "Cierre de sesión",
+      "SESIONES_REVOCADAS": "Sesiones revocadas",
+      "CONTRASENA_RESTABLECIDA": "Contraseña restablecida",
+      "CONTEXTO_CAMBIADO": "Cambio de empresa o sede"
+    },
+    "origenes": {
+      "WEB": "Web",
+      "SISTEMA": "Sistema"
+    },
+    "vacio": "No hay registros con esos filtros.",
+    "detalle": {
+      "titulo": "Detalle del registro",
+      "campo": "Campo",
+      "antes": "Antes",
+      "despues": "Después",
+      "sensible": "cambiado",
+      "sinUsuario": "Usuario desconocido"
+    },
+    "paginacion": {
+      "anterior": "Anterior",
+      "siguiente": "Siguiente",
+      "resumen": "{{desde}}–{{hasta}} de {{total}}"
+    }
   }
 }

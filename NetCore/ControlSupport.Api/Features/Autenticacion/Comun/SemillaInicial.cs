@@ -28,6 +28,8 @@ internal sealed partial class SemillaInicial(
 
         // El servicio es singleton y la fábrica de contextos es scoped: se usa un scope propio.
         await using var scope = fabricaScopes.CreateAsyncScope();
+        // Proceso de confianza sin usuario: escribe la primera empresa sin contexto (design D3).
+        scope.ServiceProvider.GetRequiredService<ContextoEmpresa>().EjecutarComoSistema();
         await using var baseDatos = await scope.ServiceProvider
             .GetRequiredService<IDbContextFactory<ControlSupportDbContext>>().CreateDbContextAsync(cancellationToken);
         if (await baseDatos.Usuarios.AnyAsync(cancellationToken))

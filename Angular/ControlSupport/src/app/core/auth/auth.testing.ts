@@ -10,7 +10,19 @@ export const TEST_CONTEXT: SessionContext = {
   locationId: 'sede-1',
   locationNombre: 'Planta Callao',
   roles: ['ANALISTA_IT'],
+  permisos: ['CATALOGO_LEER', 'INCIDENCIAS_GESTIONAR'],
 };
+
+/** Contexto de pruebas con otros roles o permisos (por ejemplo, un Admin con AUDITORIA_LEER). */
+export function testContext(overrides: Partial<SessionContext> = {}): SessionContext {
+  return { ...TEST_CONTEXT, ...overrides };
+}
+
+/** Sesión de pruebas con un solo contexto que tiene esos permisos. */
+export function testSessionWithPermissions(permisos: string[]): Session {
+  const contexto = testContext({ permisos });
+  return testSession({ contexto, contextos: [contexto] });
+}
 
 /** Sesión de pruebas (un solo contexto salvo que se indique otro). */
 export function testSession(overrides: Partial<Session> = {}): Session {

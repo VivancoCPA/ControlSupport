@@ -72,8 +72,10 @@ El sistema centraliza y controla el inventario de insumos y equipos del área de
 | Bajas (proponer / aprobar) | Total | Aprobar | Proponer | Sobre el umbral de monto | — |
 | Reportes y exportación | Todos | Todos | Operativos | Incidencias y bajas | Historial propio |
 | Alertas y reportes programados | Total | Total | Lectura | — | — |
+| Auditoría (consulta) | Lectura | — | — | — | — |
 
 * **Aprobador Gerencial** (nuevo): perfil de Gerencia o Administración que aprueba el cierre de incidencias y las bajas cuyo monto estimado supera el umbral configurado (`UMBRAL_MONTO_GERENCIA`).
+* **Permisos con nombre (F0-4):** cada celda de esta matriz se implementa como un permiso con nombre (`INCIDENCIAS_GESTIONAR`, `AJUSTES_APROBAR`, `AUDITORIA_LEER`…) en `MatrizPermisos` de la API. Los endpoints exigen permisos, no roles; la sesión y `GET /perfil` devuelven los permisos del contexto activo, que la web usa para el menú y las rutas. La auditoría solo es inmutable y de consulta: nadie la edita ni la borra.
 * **RF-SEG-04:** solo el equipo de Soporte (Admin, Jefatura IT y Analista IT) puede registrar incidencias.
 
 ### 3.3 Colaboradores sin cuenta

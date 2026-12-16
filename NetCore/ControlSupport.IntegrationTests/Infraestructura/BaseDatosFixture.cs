@@ -1,3 +1,4 @@
+using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Infrastructure.Persistencia;
 using DotNet.Testcontainers.Builders;
 using Microsoft.EntityFrameworkCore;
@@ -78,11 +79,12 @@ public sealed class BaseDatosFixture : IAsyncLifetime
         return new NpgsqlConnectionStringBuilder(CadenaApp) { Database = nombre }.ConnectionString;
     }
 
+    /// <summary>Contexto en modo sistema (ve todas las empresas): para preparar y revisar datos en las pruebas.</summary>
     public static ControlSupportDbContext CrearContexto(string cadenaConexion)
     {
         var opciones = new DbContextOptionsBuilder<ControlSupportDbContext>();
         ControlSupportDbContextFactory.ConfigurarNpgsql(opciones, cadenaConexion);
-        return new ControlSupportDbContext(opciones.Options);
+        return new ControlSupportDbContext(opciones.Options, ContextoEmpresa.ParaSistema());
     }
 
     private string ConUsuario(string usuario, string clave) =>

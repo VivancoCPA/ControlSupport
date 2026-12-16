@@ -5,11 +5,15 @@ using ControlSupport.Api.Common.Idempotencia;
 using ControlSupport.Api.Common.Paginacion;
 using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Common.Validacion;
+using ControlSupport.Api.Infrastructure.Persistencia;
+using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace ControlSupport.IntegrationTests.Infraestructura;
@@ -75,7 +79,20 @@ internal sealed class EndpointsDePrueba : IEndpointsAdicionales
             TypedResults.Ok(new PruebaUsuarioResponse(usuario.Id, usuario.Email, usuario.EmpresaId, usuario.LocationId, usuario.Roles)));
 
         protegidos.MapGet("/solo-admin", () => TypedResults.NoContent())
-            .RequireAuthorization(ConfiguracionAutenticacion.PoliticaSoloAdminSistema);
+            .RequierePermiso(Permisos.SesionesRevocar);
+
+        // Un endpoint por permiso de prueba: el contador confirma si llegó a ejecutarse (spec control-acceso).
+        foreach (var permiso in new[] { Permisos.IncidenciasGestionar, Permisos.AjustesAprobar, Permisos.AuditoriaLeer })
+        {
+            protegidos.MapPost($"/permisos/{permiso}", (ContadorEjecuciones contador) =>
+                {
+                    contador.Incrementar();
+                    return TypedResults.NoContent();
+                })
+                .RequierePermiso(permiso);
+        }
+
+        MapearAislamiento(protegidos.MapGroup("/aislamiento"));
 
         protegidos.MapPost("/operaciones", (PruebaOperacionRequest request, ContadorEjecuciones contador) =>
             {
@@ -84,7 +101,89 @@ internal sealed class EndpointsDePrueba : IEndpointsAdicionales
             })
             .ConIdempotencia();
     }
+    /// <summary>Operaciones sobre sedes para probar el aislamiento por empresa (spec control-acceso; design D4).</summary>
+    private static void MapearAislamiento(RouteGroupBuilder aislamiento)
+    {
+        aislamiento.MapGet("/sedes", async (ControlSupportDbContext baseDatos, CancellationToken cancellationToken) =>
+            TypedResults.Ok(await baseDatos.Locations.Select(sede => sede.Id).ToListAsync(cancellationToken)));
+
+        aislamiento.MapGet("/sedes/{id:guid}", async Task<Results<Ok<string>, ProblemHttpResult>> (
+            Guid id, ControlSupportDbContext baseDatos, CancellationToken cancellationToken) =>
+        {
+            var sede = await baseDatos.Locations.SingleOrDefaultAsync(fila => fila.Id == id, cancellationToken);
+            return sede is null ? SedeNoEncontrada() : TypedResults.Ok(sede.Nombre);
+        });
+
+        aislamiento.MapPut("/sedes/{id:guid}", async Task<Results<NoContent, ProblemHttpResult>> (
+            Guid id, PruebaSedeRequest request, ControlSupportDbContext baseDatos, CancellationToken cancellationToken) =>
+        {
+            var sede = await baseDatos.Locations.SingleOrDefaultAsync(fila => fila.Id == id, cancellationToken);
+            if (sede is null)
+            {
+                return SedeNoEncontrada();
+            }
+
+            sede.Nombre = request.Nombre;
+            await baseDatos.SaveChangesAsync(cancellationToken);
+            return TypedResults.NoContent();
+        });
+
+        // Cuerpo que referencia una sede: 403 si es de otra empresa, 404 si no existe.
+        aislamiento.MapPost("/movimientos", async Task<Results<NoContent, ProblemHttpResult>> (
+            PruebaMovimientoRequest request, ControlSupportDbContext baseDatos, ContextoEmpresa contexto,
+            ContadorEjecuciones contador, CancellationToken cancellationToken) =>
+        {
+            switch (await baseDatos.Locations.ResolverReferenciaAsync(request.LocationId, contexto, cancellationToken))
+            {
+                case ResultadoReferencia.OtraEmpresa:
+                    return Problemas.Error(StatusCodes.Status403Forbidden, CodigosError.AccesoDenegado, "La sede es de otra empresa.");
+                case ResultadoReferencia.NoExiste:
+                    return SedeNoEncontrada();
+            }
+
+            contador.Incrementar();
+            return TypedResults.NoContent();
+        });
+
+        // Ruta que nombra una empresa.
+        aislamiento.MapPost("/empresas/{empresaId:guid}/operaciones", Results<NoContent, ProblemHttpResult> (
+            Guid empresaId, ContextoEmpresa contexto, ContadorEjecuciones contador) =>
+        {
+            if (!contexto.EsEmpresaActiva(empresaId))
+            {
+                return Problemas.Error(StatusCodes.Status403Forbidden, CodigosError.AccesoDenegado, "La empresa no es la del contexto.");
+            }
+
+            contador.Incrementar();
+            return TypedResults.NoContent();
+        });
+
+        // Simula un handler con un error: guarda una sede en la empresa que llega en el cuerpo sin verificarla.
+        aislamiento.MapPost("/sedes-sin-verificar", async (
+            PruebaSedeSinVerificarRequest request, ControlSupportDbContext baseDatos, CancellationToken cancellationToken) =>
+        {
+            baseDatos.Locations.Add(new Location
+            {
+                Id = Guid.CreateVersion7(),
+                EmpresaId = request.EmpresaId,
+                Codigo = $"X{Random.Shared.Next(100_000)}",
+                Nombre = request.Nombre,
+                TipoSede = "PLANTA",
+            });
+            await baseDatos.SaveChangesAsync(cancellationToken);
+            return TypedResults.NoContent();
+        });
+    }
+
+    private static ProblemHttpResult SedeNoEncontrada() =>
+        Problemas.Error(StatusCodes.Status404NotFound, CodigosError.RecursoNoEncontrado, "La sede no existe.");
 }
+
+public sealed record PruebaSedeRequest(string Nombre);
+
+public sealed record PruebaMovimientoRequest(Guid LocationId);
+
+public sealed record PruebaSedeSinVerificarRequest(Guid EmpresaId, string Nombre);
 
 public sealed record PruebaUsuarioResponse(Guid Id, string Email, Guid EmpresaId, Guid LocationId, IReadOnlyList<string> Roles);
 

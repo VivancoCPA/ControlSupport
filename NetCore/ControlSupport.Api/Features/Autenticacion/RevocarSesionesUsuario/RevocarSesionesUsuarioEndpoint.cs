@@ -17,8 +17,8 @@ public static class RevocarSesionesUsuarioEndpoint
     public static void Mapear(RouteGroupBuilder auth) =>
         auth.MapPost("/usuarios/{id:guid}/revocar-sesiones", ManejarAsync)
             .WithName("RevocarSesionesUsuario")
-            .WithSummary("Revoca todas las sesiones abiertas de un usuario (solo ADMIN_SISTEMA).")
-            .RequireAuthorization(ConfiguracionAutenticacion.PoliticaSoloAdminSistema)
+            .WithSummary("Revoca todas las sesiones abiertas de un usuario (permiso SESIONES_REVOCAR).")
+            .RequierePermiso(Permisos.SesionesRevocar)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -40,14 +40,21 @@ public static class RevocarSesionesUsuarioEndpoint
             return Problemas.Error(StatusCodes.Status404NotFound, CodigosError.RecursoNoEncontrado, "El usuario no existe.");
         }
 
+        // Operación masiva (ExecuteUpdate no pasa por la auditoría automática): el evento explícito con la
+        // cantidad se guarda en la misma transacción (design D6).
         var ahora = reloj.UtcNow;
-        await baseDatos.RefreshTokens
+        await using var transaccion = await baseDatos.Database.BeginTransactionAsync(cancellationToken);
+        var revocadas = await baseDatos.RefreshTokens
             .Where(fila => fila.UsuarioId == id && fila.RevocadoEn == null)
             .ExecuteUpdateAsync(fila => fila
                 .SetProperty(sesion => sesion.RevocadoEn, ahora)
                 .SetProperty(sesion => sesion.MotivoRevocacion, MotivosRevocacion.RevocacionAdmin), cancellationToken);
 
-        eventos.Registrar(EventoSeguridad.Crear(TipoEventoSeguridad.SesionesRevocadas, http, reloj, usuario.Id, usuario.Email, actor.Id));
+        eventos.Registrar(EventoSeguridad.Crear(
+            TipoEventoSeguridad.SesionesRevocadas, http, reloj, usuario.Id, usuario.Email, actor.Id, actor.EmpresaId,
+            datos: new Dictionary<string, object?> { ["sesiones_revocadas"] = revocadas }));
+        await baseDatos.SaveChangesAsync(cancellationToken);
+        await transaccion.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 }

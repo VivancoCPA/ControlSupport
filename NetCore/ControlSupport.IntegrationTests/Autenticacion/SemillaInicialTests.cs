@@ -1,5 +1,6 @@
 using System.Net;
 using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
+using ControlSupport.Api.Infrastructure.Persistencia.Transversales;
 using ControlSupport.IntegrationTests.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,6 +36,24 @@ public sealed class SemillaInicialTests(BaseDatosFixture baseDatos)
         var rol = await baseNueva.UsuarioEmpresaRoles.SingleAsync(Cancelacion);
         rol.LocationDefaultId.ShouldNotBeNull();
         (await baseNueva.UsuarioPreferencias.CountAsync(Cancelacion)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task La_semilla_queda_auditada_con_origen_sistema()
+    {
+        var cadena = await baseDatos.CrearBaseMigradaAsync();
+        using (var api = CrearApi(cadena, habilitada: true))
+        {
+            api.CreateClient().Dispose();
+        }
+
+        await using var baseNueva = BaseDatosFixture.CrearContexto(cadena);
+        var registros = await baseNueva.Auditorias.AsNoTracking().ToListAsync(Cancelacion);
+        registros.Select(registro => registro.EntidadTipo).Order()
+            .ShouldBe(["empresa", "location", "usuario", "usuario_empresa_rol", "usuario_preferencia"]);
+        registros.ShouldAllBe(registro => registro.Accion == AccionesAuditoria.Crear
+            && registro.Origen == OrigenesAuditoria.Sistema && registro.UsuarioId == null && registro.Ip == null);
+        registros.Single(registro => registro.EntidadTipo == "usuario").DatosDespues!.ShouldContain("\"password_hash\": \"***\"");
     }
 
     [Fact]

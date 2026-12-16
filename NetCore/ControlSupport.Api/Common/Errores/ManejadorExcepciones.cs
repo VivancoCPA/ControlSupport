@@ -1,3 +1,4 @@
+using ControlSupport.Api.Common.Auditoria;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace ControlSupport.Api.Common.Errores;
@@ -15,6 +16,15 @@ internal sealed class ManejadorExcepciones(ILogger<ManejadorExcepciones> logger)
             logger.LogInformation(excepcion, "Petición con formato inválido");
             await Problemas.EscribirAsync(contexto, StatusCodes.Status400BadRequest,
                 CodigosError.ValidacionFallida, "La petición no tiene un formato válido.");
+            return true;
+        }
+
+        if (excepcion is AccesoOtraEmpresaException)
+        {
+            // Última defensa del aislamiento por empresa (design D4): no se guardó nada.
+            logger.LogWarning(excepcion, "Escritura de otra empresa rechazada en {Metodo} {Ruta}", contexto.Request.Method, contexto.Request.Path);
+            await Problemas.EscribirAsync(contexto, StatusCodes.Status403Forbidden,
+                CodigosError.AccesoDenegado, "No tiene acceso a datos de otra empresa.");
             return true;
         }
 

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Common.Tiempo;
 using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
+using ControlSupport.Api.Infrastructure.Persistencia.Transversales;
 using ControlSupport.IntegrationTests.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -106,7 +107,25 @@ public sealed class RecuperacionContrasenaTests : IDisposable
         await using var contexto = _escenario.NuevoContexto();
         (await contexto.RefreshTokens.SingleAsync(fila => fila.TokenHash == TokensOpacos.Hash(sesionAbierta), Cancelacion))
             .MotivoRevocacion.ShouldBe(MotivosRevocacion.Restablecimiento);
-        _api.EventosSeguridad.Todos.ShouldContain(evento => evento.Tipo == TipoEventoSeguridad.ContrasenaRestablecida && evento.UsuarioId == usuario.Id);
+        (await _escenario.LeerAuditoriaAsync(usuario.Id)).ShouldContain(registro =>
+            registro.Accion == AccionesAuditoria.ContrasenaRestablecida && registro.EntidadId == usuario.Id);
+    }
+
+    [Fact]
+    public async Task El_cambio_de_contrasena_queda_auditado_sin_el_hash()
+    {
+        var (usuario, _, _) = await _escenario.CrearUsuarioConUnContextoAsync();
+        var token = await ObtenerTokenAsync(usuario);
+
+        (await RestablecerAsync(token, ContrasenaNueva)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var cambio = (await _escenario.LeerAuditoriaAsync(usuario.Id))
+            .Single(registro => registro.Accion == AccionesAuditoria.Actualizar && registro.EntidadTipo == "usuario");
+        cambio.DatosAntes.ShouldBe("{\"password_hash\": \"***\"}");
+        cambio.DatosDespues.ShouldBe("{\"password_hash\": \"***\"}");
+        await using var contexto = _escenario.NuevoContexto();
+        var hash = (await contexto.Usuarios.AsNoTracking().SingleAsync(fila => fila.Id == usuario.Id, Cancelacion)).PasswordHash;
+        cambio.DatosDespues!.ShouldNotContain(hash);
     }
 
     [Fact]

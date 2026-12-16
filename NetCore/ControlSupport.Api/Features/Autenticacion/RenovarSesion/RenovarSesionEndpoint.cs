@@ -65,9 +65,12 @@ public static class RenovarSesionEndpoint
                 return SesionInvalida(http, borrarCookie: false);
             }
 
-            await RevocarFamiliaAsync(baseDatos, token.FamiliaId, ahora, cancellationToken);
+            var revocadas = await RevocarFamiliaAsync(baseDatos, token.FamiliaId, ahora, cancellationToken);
+            eventos.Registrar(EventoSeguridad.Crear(
+                TipoEventoSeguridad.ReutilizacionRefreshToken, http, reloj, token.UsuarioId, null, empresaId: token.EmpresaId,
+                datos: new Dictionary<string, object?> { ["familia_id"] = token.FamiliaId, ["sesiones_revocadas"] = revocadas }));
+            await baseDatos.SaveChangesAsync(cancellationToken);
             await transaccion.CommitAsync(cancellationToken);
-            eventos.Registrar(EventoSeguridad.Crear(TipoEventoSeguridad.ReutilizacionRefreshToken, http, reloj, token.UsuarioId, null));
             return SesionInvalida(http, borrarCookie: true);
         }
 

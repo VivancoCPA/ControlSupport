@@ -1,5 +1,6 @@
 using ControlSupport.Api.Common.Errores;
 using ControlSupport.Api.Common.Seguridad;
+using ControlSupport.Api.Common.Tiempo;
 using ControlSupport.Api.Common.Validacion;
 using ControlSupport.Api.Features.Autenticacion.Comun;
 using ControlSupport.Api.Infrastructure.Persistencia;
@@ -40,6 +41,8 @@ public static class CambiarContextoEndpoint
         UsuarioActual usuarioActual,
         ControlSupportDbContext baseDatos,
         ServicioSesion sesiones,
+        IEventosSeguridad eventos,
+        IClock reloj,
         CancellationToken cancellationToken)
     {
         var usuarioId = usuarioActual.Id;
@@ -51,6 +54,7 @@ public static class CambiarContextoEndpoint
                 "La empresa o la sede elegida no está entre sus contextos disponibles.");
         }
 
+        await using var transaccion = await baseDatos.Database.BeginTransactionAsync(cancellationToken);
         if (CookieRefresh.Leer(http.Request) is { } refresh)
         {
             var hash = TokensOpacos.Hash(refresh);
@@ -62,6 +66,20 @@ public static class CambiarContextoEndpoint
         }
 
         var usuario = await baseDatos.Usuarios.AsNoTracking().SingleAsync(fila => fila.Id == usuarioId, cancellationToken);
+        eventos.Registrar(EventoSeguridad.Crear(
+            TipoEventoSeguridad.ContextoCambiado, http, reloj, usuarioId, usuario.Email, empresaId: elegido.EmpresaId,
+            datosAntes: new Dictionary<string, object?>
+            {
+                ["empresa_id"] = usuarioActual.EmpresaId,
+                ["location_id"] = usuarioActual.LocationId,
+            },
+            datos: new Dictionary<string, object?>
+            {
+                ["empresa_id"] = elegido.EmpresaId,
+                ["location_id"] = elegido.LocationId,
+            }));
+        await baseDatos.SaveChangesAsync(cancellationToken);
+        await transaccion.CommitAsync(cancellationToken);
         return TypedResults.Ok(await sesiones.ConstruirRespuestaAsync(
             usuario, elegido, contextos, requiereSeleccionContexto: false, cancellationToken));
     }

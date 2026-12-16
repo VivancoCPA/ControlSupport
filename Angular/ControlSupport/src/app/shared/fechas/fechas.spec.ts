@@ -1,4 +1,5 @@
 import {
+  inicioDelDiaEnUtc,
   aValorApi,
   aplicarMascara,
   desdeValorApi,
@@ -116,5 +117,15 @@ describe('aplicarMascara', () => {
 
   it('agrega el espacio y los dos puntos de la hora', () => {
     expect(aplicarMascara('111220260900', 'dd/MM/yyyy HH:mm')).toBe('11/12/2026 09:00');
+  });
+});
+
+describe('inicioDelDiaEnUtc', () => {
+  it('da las 00:00 de Lima del día en UTC', () => {
+    expect(inicioDelDiaEnUtc('2026-12-11', 'America/Lima')).toBe('2026-12-11T05:00:00.000Z');
+  });
+
+  it('con un día después cruza el fin de mes y de año', () => {
+    expect(inicioDelDiaEnUtc('2026-12-31', 'America/Lima', 1)).toBe('2027-01-01T05:00:00.000Z');
   });
 });

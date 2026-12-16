@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
+import { ToastService } from '../avisos/toast.service';
 import { AuthStore } from './auth.store';
 
 export const HOME_URL = '/inicio';
@@ -20,6 +21,22 @@ export const authGuard: CanMatchFn = () => {
 /** Solo sin sesión (login y recuperación). Con sesión, al inicio. */
 export const invitadoGuard: CanMatchFn = () =>
   inject(AuthStore).isAuthenticated() ? inject(Router).createUrlTree([HOME_URL]) : true;
+
+export const ACCESS_DENIED_KEY = 'acceso.denegado';
+
+/**
+ * Solo si el contexto activo tiene el permiso (design D10). Si no, avisa y lleva al inicio. Se reevalúa
+ * en cada navegación, así que tras cambiar a un contexto sin el permiso la ruta deja de abrirse.
+ */
+export function permisoGuard(permiso: string): CanMatchFn {
+  return () => {
+    if (inject(AuthStore).hasPermission(permiso)) {
+      return true;
+    }
+    inject(ToastService).warning(ACCESS_DENIED_KEY);
+    return inject(Router).createUrlTree([HOME_URL]);
+  };
+}
 
 /**
  * La URL de retorno solo puede ser una ruta interna: empieza con "/" y no con "//" ni "/\", que el

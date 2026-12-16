@@ -3,6 +3,7 @@ using System.Text.Json;
 using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Common.Tiempo;
 using ControlSupport.Api.Infrastructure.Persistencia.Identidad;
+using ControlSupport.Api.Infrastructure.Persistencia.Transversales;
 using ControlSupport.IntegrationTests.Infraestructura;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,6 +71,17 @@ public sealed class IniciarSesionTests : IDisposable
     }
 
     [Fact]
+    public async Task El_login_correcto_no_genera_un_registro_de_cambio_del_usuario()
+    {
+        var (usuario, _, _) = await _escenario.CrearUsuarioConUnContextoAsync();
+
+        (await _cliente.LoginAsync(usuario.Email)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await _escenario.LeerAuditoriaAsync(usuario.Id))
+            .ShouldNotContain(registro => registro.Accion == AccionesAuditoria.Actualizar && registro.EntidadTipo == "usuario");
+    }
+
+    [Fact]
     public async Task El_correo_no_distingue_mayusculas()
     {
         var usuario = await CrearUsuarioConEmailAsync($"ana.{Guid.NewGuid():N}@empresa.pe");
@@ -125,9 +137,10 @@ public sealed class IniciarSesionTests : IDisposable
         await using var contexto = _escenario.NuevoContexto();
         var guardado = await contexto.Usuarios.SingleAsync(fila => fila.Id == usuario.Id, Cancelacion);
         guardado.BloqueadoHasta.ShouldNotBeNull().ShouldBe(_reloj.UtcNow.AddMinutes(15), TimeSpan.FromSeconds(1));
-        _api.EventosSeguridad.Todos.ShouldContain(evento =>
-            evento.Tipo == TipoEventoSeguridad.CuentaBloqueada && evento.UsuarioId == usuario.Id && evento.Email == usuario.Email);
-        _api.EventosSeguridad.Todos.Count(evento => evento.Tipo == TipoEventoSeguridad.LoginFallido && evento.UsuarioId == usuario.Id).ShouldBe(5);
+        var registros = await _escenario.LeerAuditoriaAsync(usuario.Id);
+        registros.ShouldContain(registro => registro.Accion == AccionesAuditoria.CuentaBloqueada
+            && registro.EntidadId == usuario.Id && registro.DatosDespues!.Contains(usuario.Email));
+        registros.Count(registro => registro.Accion == AccionesAuditoria.LoginFallido).ShouldBe(5);
     }
 
     [Fact]

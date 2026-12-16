@@ -139,10 +139,11 @@ ControlnventarioSupport/             # raíz del repo: aquí se abre Claude Code
 6. Toda entrada se valida con FluentValidation (longitudes, formatos y enums).
 7. Revisión automática: el analizador `Microsoft.CodeAnalysis.BannedApiAnalyzers` con `NetCore/BannedSymbols.txt` convierte cualquier uso de `FromSqlRaw`, `ExecuteSqlRaw` o `ExecuteSqlRawAsync` en el error de compilación `RS0030`. Falla en el IDE, en la compilación local y en CI (se eligió en lugar de un *grep* porque también detecta alias y `using static`).
 
-### 4.4 Otras decisiones (sin cambios desde v2.0)
-* **Multiempresa:** `empresa_id` del claim del JWT y global query filter de EF Core.
+### 4.4 Otras decisiones (ampliadas en F0-4)
+* **Multiempresa (F0-4):** `empresa_id` sale del claim del JWT (`ContextoEmpresa`). Toda entidad con `empresa_id` implementa `IPerteneceEmpresa` y recibe el query filter con nombre `FiltrosConsulta.Empresa` (sin contexto no se ve ningún dato de empresa). Se salta solo con `IgnoreQueryFilters([FiltrosConsulta.Empresa])` y un comentario que diga por qué (login, sesión, semilla y jobs en modo sistema). Un recurso de otra empresa pedido por id responde **404** `RECURSO_NO_ENCONTRADO`; una petición que nombra otra empresa o una sede ajena en la ruta o el cuerpo responde **403** `ACCESO_DENEGADO` (`EsEmpresaActiva`, `ResolverReferenciaAsync`). El interceptor rechaza guardar datos de otra empresa o cambiar su `empresa_id`. Una prueba recorre el modelo y falla si una entidad con `EmpresaId` no tiene el filtro.
+* **Autorización (F0-4):** una política por permiso (`RequierePermiso(Permisos.X)`), generada desde `MatrizPermisos`; los roles del token son los de la empresa activa.
 * **Concurrencia de stock:** `SELECT ... FOR UPDATE` y `CHECK >= 0`. El kardex es inmutable (trigger).
-* **Auditoría:** interceptor de `SaveChanges`. **Correo:** patrón outbox. **Archivos:** `IAlmacenArchivos`. **Hora:** UTC con `IClock`.
+* **Auditoría (F0-4):** `InterceptorAuditoria` (`SaveChangesInterceptor`) escribe en la misma transacción una fila por entidad creada, modificada o eliminada, con solo los campos cambiados y los sensibles como `"***"`; completa `creado_*` y `actualizado_*`. Los eventos de seguridad se guardan con `IEventosSeguridad` en la misma transacción. **Regla:** `ExecuteUpdate` y `ExecuteDelete` no pasan por el interceptor, así que toda operación masiva registra un evento explícito en su transacción (referencia: `RevocarSesionesUsuario`). La consulta es `GET /api/v1/auditoria` (permiso `AUDITORIA_LEER`): el Admin ve la empresa activa, los eventos sin empresa de usuarios con rol en ella y los de correos desconocidos. **Correo:** patrón outbox. **Archivos:** `IAlmacenArchivos`. **Hora:** UTC con `IClock`.
 
 ### 4.5 Configuración centralizada
 **Ningún valor de entorno se escribe en el código.**
@@ -189,5 +190,6 @@ Sin cambios: Docker Compose (`web` = Nginx con la SPA y `config.json`; `api`; `d
 | D-07 | Terceros que consumen la API | ✅ **Decidido:** solo consulta en la V1 (*client credentials* con scopes de lectura). Falta identificar a los terceros concretos. |
 | D-08 | App móvil | ✅ **Decidido:** se construye en la **V2**. La tecnología se define al iniciar la V2. En la V1, la API se diseña para soportarla (JWT, OpenAPI, idempotencia) y la PWA cubre el trabajo sin conexión. |
 | D-09 | Formato de fecha en inglés | ✅ **Decidido:** `dd/MM/yyyy` en ambos idiomas. |
+| D-10 | Retención de la auditoría | **TODO (F0-4):** la tabla `auditoria` crece sin límite (tiene índices por empresa y fecha). Definir plazo de retención y archivado (por ejemplo, particionar por año y mover a almacenamiento frío) antes de producción. |
 
 Diagramas de contexto, autenticación y sincronización: `docs/DIAGRAMAS.md` §1, §11 y §12.

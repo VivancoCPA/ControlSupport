@@ -149,7 +149,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoca todas las sesiones abiertas de un usuario (solo ADMIN_SISTEMA). */
+        /** Revoca todas las sesiones abiertas de un usuario (permiso SESIONES_REVOCAR). */
         post: operations["RevocarSesionesUsuario"];
         delete?: never;
         options?: never;
@@ -191,17 +191,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista la auditoría visible en la empresa del contexto, con filtros. */
+        get: operations["ListarAuditoria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auditoria/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalle de un registro de auditoría visible en la empresa del contexto. */
+        get: operations["ObtenerAuditoria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Detalle de un registro: los valores antes y después de cada campo cambiado o los datos del evento. */
+        AuditoriaDetalle: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            fechaHora: string;
+            /** Format: uuid */
+            empresaId: null | string;
+            /** Format: uuid */
+            usuarioId: null | string;
+            usuarioNombre: null | string;
+            usuarioEmail: null | string;
+            accion: string;
+            entidadTipo: string;
+            /** Format: uuid */
+            entidadId: null | string;
+            ip: null | string;
+            origen: string;
+            datosAntes: null | components["schemas"]["JsonElement"];
+            datosDespues: null | components["schemas"]["JsonElement"];
+        };
+        AuditoriaItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            fechaHora: string;
+            /** Format: uuid */
+            usuarioId: null | string;
+            usuarioNombre: null | string;
+            usuarioEmail: null | string;
+            accion: string;
+            entidadTipo: string;
+            /** Format: uuid */
+            entidadId: null | string;
+            ip: null | string;
+            origen: string;
+        };
         CambiarContextoRequest: {
             /** Format: uuid */
             empresaId: string;
             /** Format: uuid */
             locationId: string;
         };
-        /** @description Una empresa y sede en la que el usuario puede operar, con sus roles en esa empresa. */
+        /**
+         * @description Una empresa y sede en la que el usuario puede operar, con sus roles en esa empresa y los permisos que esos
+         *     roles dan según la matriz vigente (design D2).
+         */
         ContextoSesion: {
             /** Format: uuid */
             empresaId: string;
@@ -210,6 +284,7 @@ export interface components {
             locationId: string;
             locationNombre: string;
             roles: string[];
+            permisos?: null | string[];
         };
         DependenciasSalud: {
             baseDatos: string;
@@ -233,16 +308,29 @@ export interface components {
             email: null | string;
             contrasena: null | string;
         };
+        JsonElement: unknown;
         ObtenerSaludResponse: {
             estado: string;
             dependencias: components["schemas"]["DependenciasSalud"];
         };
+        /** @description Respuesta de un listado. Total es la cantidad de elementos de todas las páginas. */
+        PaginaResponseOfAuditoriaItem: {
+            items: components["schemas"]["AuditoriaItem"][];
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            pagina: number | string;
+            /** Format: int32 */
+            tamano: number | string;
+        };
+        /** @description Datos del usuario, sus preferencias y los permisos del contexto activo (design D2). */
         PerfilResponse: {
             /** Format: uuid */
             id: string;
             nombreCompleto: string;
             email: string;
             preferencias: components["schemas"]["PreferenciasResponse"];
+            permisos: string[];
         };
         PoliticaContrasenaResponse: {
             /** Format: int32 */
@@ -638,6 +726,94 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarAuditoria: {
+        parameters: {
+            query?: {
+                Pagina?: number | string;
+                Tamano?: number | string;
+                Orden?: string;
+                Desde?: string;
+                Hasta?: string;
+                Usuario?: string;
+                Accion?: string;
+                EntidadTipo?: string;
+                EntidadId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaResponseOfAuditoriaItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObtenerAuditoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditoriaDetalle"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

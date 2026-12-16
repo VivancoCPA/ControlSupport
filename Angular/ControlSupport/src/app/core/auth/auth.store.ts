@@ -26,6 +26,14 @@ export class AuthStore {
   readonly activeContext = computed(() => this.currentSession()?.contexto ?? null);
   readonly contexts = computed<SessionContext[]>(() => this.currentSession()?.contextos ?? []);
   readonly hasManyContexts = computed(() => this.contexts().length > 1);
+  /** Permisos del contexto activo: cambian con el contexto (los calcula la API con la matriz de roles). */
+  readonly permissions = computed(
+    () => new Set<string>(this.currentSession()?.contexto.permisos ?? []),
+  );
+
+  hasPermission(permiso: string): boolean {
+    return this.permissions().has(permiso);
+  }
 
   async login(email: string, password: string): Promise<Session> {
     const session = await firstValueFrom(this.api.login(email, password));
