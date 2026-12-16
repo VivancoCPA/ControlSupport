@@ -1,11 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="utf-8" />
     <title>ControlSupport</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <!--
+      Aplica el tema guardado ANTES de pintar y de que arranque Angular, para que no haya destello
+      (HU-UI-01 CA3). Misma clave y regla que ThemeService (src/app/core/tema/tema.service.ts):
+      'light' | 'dark' | 'system'; cualquier otro valor se trata como 'system'.
+      Si se agrega una Content-Security-Policy, habilitar este script por hash (ver deploy/nginx.conf).
+    -->
+    <script>
+      (function () {
+        var preference = 'system';
+        try {
+          preference = localStorage.getItem('inv.theme') || 'system';
+        } catch (error) {}
+        var dark =
+          preference === 'dark' ||
+          (preference !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

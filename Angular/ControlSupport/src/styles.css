@@ -1,3 +1,132 @@
-/* You can add global styles to this file, and also import other style files */
-
+/*
+ * Estilos globales: Tailwind v4, preset de spartan/helm, tipografía Inter (empaquetada, sin CDN)
+ * y tokens de diseño de docs/GUIA_FRONTEND.md §3.2 (tema claro en :root, oscuro en .dark).
+ * Los componentes usan solo estos tokens (bg-primary, text-muted-foreground...), nunca hexadecimales.
+ */
 @import 'tailwindcss';
+@import '@spartan-ng/brain/hlm-tailwind-preset.css';
+@import '@fontsource-variable/inter';
+
+/* El tema oscuro se activa con la clase .dark en <html> (la pone el script de index.html y ThemeService). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #181d26;
+  --body: #333840;
+  --muted: #f8fafc;
+  --muted-foreground: #41454d;
+  --card: #ffffff;
+  --card-foreground: #181d26;
+  --popover: #ffffff;
+  --popover-foreground: #181d26;
+  --primary: #181d26;
+  --primary-foreground: #ffffff;
+  --primary-active: #0d1218;
+  --secondary: #ffffff;
+  --secondary-foreground: #181d26;
+  --accent: #f8fafc;
+  --accent-foreground: #181d26;
+  --border: #dddddd;
+  --input: #dddddd;
+  --ring: #458fff;
+  --link: #1b61c9;
+  --info: #254fad;
+  --success: #006400;
+  --success-border: #39bf45;
+  --warning: #d9a441;
+  --destructive: #aa2d00;
+  --destructive-foreground: #ffffff;
+  --surface-strong: #e0e2e6;
+  --radius: 12px; /* radio base que usan algunos componentes helm (toaster) */
+}
+
+/* TODO(diseño): la paleta oscura deriva de GUIA_FRONTEND §3.1 y debe validarla el equipo de diseño. */
+.dark {
+  --background: #12161d;
+  --foreground: #f1f3f5;
+  --body: #d4d7dd;
+  --muted: #181d26;
+  --muted-foreground: #a3a8b1;
+  --card: #181d26;
+  --card-foreground: #f1f3f5;
+  --popover: #1d1f25;
+  --popover-foreground: #f1f3f5;
+  --primary: #f1f3f5;
+  --primary-foreground: #181d26;
+  --primary-active: #e0e2e6;
+  --secondary: #1d1f25;
+  --secondary-foreground: #f1f3f5;
+  --accent: #232833;
+  --accent-foreground: #f1f3f5;
+  --border: #2e3440;
+  --input: #3a414f;
+  --ring: #458fff;
+  --link: #6ea8ff;
+  --info: #7aa2f7;
+  --success: #4cc95a;
+  --success-border: #39bf45;
+  --warning: #f4d35e;
+  --destructive: #ff7a50;
+  --destructive-foreground: #12161d;
+  --surface-strong: #262b35;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-active: var(--primary-active);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-surface-strong: var(--surface-strong);
+  --font-sans: 'Inter Variable', -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Radios jerárquicos: inputs 6 px, tarjetas 10 px, botones y tarjetas grandes 12 px. Iguales en ambos temas. */
+@theme {
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background font-sans text-sm font-normal text-body antialiased;
+  }
+
+  *,
+  ::after,
+  ::before {
+    @apply border-border;
+  }
+}

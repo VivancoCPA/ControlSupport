@@ -24,10 +24,10 @@ Motor: **PostgreSQL 17+**. Convenciones:
 ## 2. Identidad
 | Tabla | Campos clave | Notas |
 | :--- | :--- | :--- |
-| `usuario` | email (unique, citext), password_hash, nombre_completo, estado, intentos_fallidos, bloqueado_hasta, ultimo_acceso | global |
-| `usuario_empresa_rol` | usuario_id, empresa_id, rol [ADMIN_SISTEMA, JEFATURA_IT, ANALISTA_IT, APROBADOR_GERENCIAL, SOLICITANTE], location_default_id | unique(usuario, empresa, rol) |
-| `token_recuperacion` | usuario_id, token_hash, expira_en, usado_en | |
-| `refresh_token` | usuario_id, token_hash (unique), familia_id, expira_en, creado_en, revocado_en, reemplazado_por_id, ip, user_agent, cliente [WEB, MOVIL] | rotación; si se reutiliza un token revocado, se revoca la familia |
+| `usuario` | email (unique), password_hash, nombre_completo, estado [ACTIVO, INACTIVO], intentos_fallidos, bloqueado_hasta, ultimo_acceso | global. El correo se guarda **normalizado** (sin espacios y en minúsculas) y se busca igual, sin `citext`. `password_hash` en formato PHC de Argon2id |
+| `usuario_empresa_rol` | usuario_id, empresa_id, rol [ADMIN_SISTEMA, JEFATURA_IT, ANALISTA_IT, APROBADOR_GERENCIAL, SOLICITANTE], location_default_id | unique(usuario, empresa, rol). FK compuesta `(location_default_id, empresa_id)` → `location (id, empresa_id)`: la sede por defecto es de la misma empresa |
+| `token_recuperacion` | usuario_id, token_hash (unique, SHA-256), creado_en, expira_en, usado_en | un pedido nuevo marca como usados los pendientes |
+| `refresh_token` | usuario_id, token_hash (unique, SHA-256), familia_id, empresa_id, location_id, expira_en, creado_en, revocado_en, motivo_revocacion [ROTADO, LOGOUT, REUTILIZACION, REVOCACION_ADMIN, RESTABLECIMIENTO], reemplazado_por_id, ip, user_agent, cliente [WEB, MOVIL] | rotación; si se reutiliza un token revocado (pasada la ventana de gracia), se revoca la familia. `empresa_id`/`location_id` = contexto de la sesión, que la renovación conserva |
 | `usuario_preferencia` | usuario_id (PK), idioma [es, en] default 'es', tema [SYSTEM, LIGHT, DARK] default 'SYSTEM' | |
 | `cliente_api` | empresa_id, client_id (unique), secret_hash, nombre, scopes text[], estado, ultimo_uso | terceros con *client credentials* |
 | `colaborador` | empresa_id, documento (DNI o código), nombre_completo, area_id, centro_costo_id, email null, usuario_id null, estado [ACTIVO, CESADO], fecha_cese | unique(empresa_id, documento) |
@@ -108,7 +108,7 @@ Motor: **PostgreSQL 17+**. Convenciones:
 | `DIAS_ESCALAMIENTO_NO_DEVOLUCION` | 7 |
 | `DIAS_ALERTA_EVIDENCIA_PENDIENTE` | 5 |
 | `MAX_TAMANO_ADJUNTO_MB` | 10 |
-| `INTENTOS_LOGIN_MAX` / `MINUTOS_BLOQUEO_LOGIN` | 5 / 15 |
+| `INTENTOS_LOGIN_MAX` / `MINUTOS_BLOQUEO_LOGIN` | 5 / 15 (hasta F0-7 se leen de `Autenticacion:IntentosLoginMax` y `Autenticacion:MinutosBloqueoLogin` en la configuración; TODO(F0-7): leerlos de `parametro`) |
 
 ## 10. Invariantes que deben tener pruebas automatizadas
 1. Ninguna cantidad de `stock_location` puede quedar negativa (`CHECK` en la base y validación en el dominio).

@@ -65,6 +65,9 @@ jobs:
       - name: Verificar formato
         run: npm run format:check
 
+      - name: Verificar traducciones (mismas claves en es y en)
+        run: npm run i18n:check
+
       - name: Pruebas
         run: npm test -- --watch=false
 

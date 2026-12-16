@@ -84,11 +84,14 @@ Si un requisito es ambiguo o contradictorio, **preguntar antes de suponer**. Si 
 Verificados en F0-1. Requisitos: .NET SDK 10.0.1xx (`NetCore/global.json`), Node 24+ y Docker. **En Windows, Docker Desktop debe estar en marcha**: lo usan Testcontainers (pruebas de integración) y Compose.
 
 ```bash
-# Una sola vez: variables de Compose (contraseñas de PostgreSQL y de los roles). deploy/.env está ignorado por git.
-cp deploy/.env.example deploy/.env                         # y cambiar las contraseñas; si el puerto 5432 está ocupado, cambiar DB_PUERTO
+# Una sola vez: variables de Compose (contraseñas de PostgreSQL y de los roles, JWT_CLAVE_FIRMA, WEB_URL_BASE,
+# SMTP_* y SEMILLA_* del Admin inicial). deploy/.env está ignorado por git.
+cp deploy/.env.example deploy/.env                         # y cambiar las contraseñas y JWT_CLAVE_FIRMA; si el puerto 5432 está ocupado, cambiar DB_PUERTO
 
 # PostgreSQL local (crea los roles controlsupport_migraciones y controlsupport_app al iniciar un volumen vacío)
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d db
+# Con Mailpit (perfil dev): la API en Development envía a localhost:1025 y los correos se ven en http://localhost:8025
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile dev up -d db correo
 
 cd NetCore                                                  # desde la raíz del repo
 dotnet build && dotnet test                                # dotnet test usa Microsoft.Testing.Platform (global.json)
@@ -98,16 +101,20 @@ dotnet ef database update -p ControlSupport.Api --connection "Host=localhost;Por
 dotnet run --project ControlSupport.Api                     # http://localhost:5043 — Scalar en /scalar
 # La cadena de conexión local va en ControlSupport.Api/appsettings.Development.local.json (ignorado por git;
 # plantilla en appsettings.Example.json) con el rol controlsupport_app, o en la variable ConnectionStrings__Default.
+# Ese archivo también lleva Jwt:ClaveFirma (obligatoria, 32+ bytes: openssl rand -base64 48) y, para crear el
+# Admin en una base sin usuarios, la sección Semilla (Habilitada=true, Empresa, Sede y Admin).
 
 cd Angular/ControlSupport                                   # desde la raíz del repo
 npm ci
 npm start                                                   # ng serve (Vite) en http://localhost:4200
 npm run lint && npm run format:check && npm test -- --watch=false
 npm run format                                              # aplica Prettier (ordena las clases de Tailwind)
+npm run i18n:check                                          # es.json y en.json deben tener las mismas claves (también en CI)
 npm run api:types                                           # con la API corriendo: regenera src/app/core/api/api-types.ts
 
-# Stack completo (db → migraciones → api → web), como en el servidor
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build   # web en http://localhost:<WEB_PUERTO> (8080)
+# Stack completo (db → migraciones → api → web), como en el servidor; con --profile dev agrega Mailpit (correo)
+# El primer arranque crea el Admin con SEMILLA_* de deploy/.env. La cookie de sesión es Secure: fuera de localhost hace falta HTTPS.
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile dev up -d --build   # web en http://localhost:<WEB_PUERTO> (8080)
 docker compose -f deploy/docker-compose.yml down            # agregar -v borra también los datos
 ```
 El CI (`.github/workflows/ci.yml`) ejecuta los mismos comandos de build, formato, lint y pruebas.

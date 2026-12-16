@@ -1,0 +1,104 @@
+{
+  "common": {
+    "appName": "IT Inventory Control",
+    "actions": {
+      "close": "Close"
+    }
+  },
+  "layout": {
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "userMenu": "User menu",
+    "navigation": "Main navigation",
+    "nav": {
+      "inicio": "Home"
+    },
+    "changeContext": "Switch company or site",
+    "logout": "Sign out"
+  },
+  "inicio": {
+    "title": "Welcome",
+    "subtitle": "IT inventory and support system"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "language": {
+    "label": "Language",
+    "es": "Español",
+    "en": "English"
+  },
+  "fechas": {
+    "invalida": "Invalid date",
+    "abrirCalendario": "Open calendar",
+    "placeholderFecha": "dd/mm/yyyy",
+    "placeholderFechaHora": "dd/mm/yyyy hh:mm",
+    "mesAnterior": "Previous month",
+    "mesSiguiente": "Next month"
+  },
+  "errors": {
+    "VALIDACION_FALLIDA": "Check the data you entered: some fields are invalid.",
+    "RECURSO_NO_ENCONTRADO": "The requested resource was not found.",
+    "ERROR_INTERNO": "A server error occurred. Please try again.",
+    "LIMITE_PETICIONES_EXCEDIDO": "Too many requests. Wait a moment and try again.",
+    "VERSION_API_NO_SOPORTADA": "The API version is not supported by this application.",
+    "CLAVE_IDEMPOTENCIA_REUTILIZADA": "The operation was already sent with different data. Reload and try again.",
+    "OPERACION_EN_PROCESO": "The operation is already being processed. Please wait.",
+    "DESCONOCIDO": "An unexpected error occurred.",
+    "SIN_CONEXION": "Cannot reach the server.",
+    "NO_AUTENTICADO": "Sign in to continue.",
+    "ACCESO_DENEGADO": "You do not have permission to perform this action.",
+    "CREDENCIALES_INVALIDAS": "Incorrect email or password, or the account is temporarily locked.",
+    "SESION_INVALIDA": "Your session is not valid. Please sign in again.",
+    "CONTEXTO_NO_PERMITIDO": "You do not have access to that company or site.",
+    "TOKEN_RECUPERACION_INVALIDO": "The password reset link is not valid or has expired.",
+    "traceId": "Trace code: {{traceId}}"
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "forgotPassword": "Forgot my password"
+    },
+    "context": {
+      "title": "Choose where to work",
+      "description": "You have access to several companies or sites. You can switch later from the user menu.",
+      "submit": "Continue",
+      "changed": "You are now working at {{empresa}} · {{sede}}."
+    },
+    "forgot": {
+      "title": "Recover password",
+      "description": "Enter your email and we will send you a link to choose a new password.",
+      "submit": "Send link",
+      "sent": "If the email belongs to an active account, you will receive a link to reset your password.",
+      "backToLogin": "Back to sign in"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "newPassword": "New password",
+      "confirmPassword": "Repeat the password",
+      "submit": "Save password",
+      "success": "Password updated. You can now sign in.",
+      "invalidLink": "The link is not valid or has expired.",
+      "requestNew": "Request a new link"
+    },
+    "validation": {
+      "emailRequired": "Enter your email.",
+      "emailInvalid": "The email format is not valid.",
+      "passwordRequired": "Enter the password.",
+      "minLength": "It must have at least {{min}} characters.",
+      "maxLength": "It must have at most {{max}} characters.",
+      "uppercase": "It must include an uppercase letter.",
+      "lowercase": "It must include a lowercase letter.",
+      "digit": "It must include a number.",
+      "mismatch": "The passwords do not match.",
+      "notAllowed": "That password is not allowed (for example, it cannot be the same as the email)."
+    },
+    "sessionExpired": "Your session expired. Please sign in again."
+  }
+}

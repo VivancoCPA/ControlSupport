@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using ControlSupport.Api.Common.Correo;
 using ControlSupport.Api.Common.Endpoints;
+using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Infrastructure.Persistencia;
 using FluentValidation;
 using Microsoft.AspNetCore.Hosting;
@@ -24,8 +26,12 @@ public sealed class ApiFactory(
 {
     public const string OrigenPermitido = "http://localhost:4200";
     public const string RedProxyConfiable = "10.0.0.0/8";
+    public const string ClaveFirmaPruebas = "clave-de-firma-de-pruebas-con-mas-de-32-bytes";
+    public const string UrlWeb = "http://localhost:4200";
 
     public ContadorEjecuciones Contador => Services.GetRequiredService<ContadorEjecuciones>();
+    public EventosSeguridadEnMemoria EventosSeguridad => Services.GetRequiredService<EventosSeguridadEnMemoria>();
+    public CorreosEnMemoria Correos => Services.GetRequiredService<CorreosEnMemoria>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -38,6 +44,9 @@ public sealed class ApiFactory(
             ["Documentacion:HabilitarInterfaz"] = "true",
             ["ProxyConfiable:Redes:0"] = RedProxyConfiable,
             ["Serilog:MinimumLevel:Default"] = "Warning",
+            ["Jwt:ClaveFirma"] = ClaveFirmaPruebas,
+            ["Web:UrlBase"] = UrlWeb,
+            ["RateLimiting:Autenticacion:LimitePeticiones"] = "100000",
         };
         foreach (var (clave, valor) in configuracion ?? new Dictionary<string, string?>())
         {
@@ -50,6 +59,10 @@ public sealed class ApiFactory(
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<ContadorEjecuciones>();
+            services.AddSingleton<EventosSeguridadEnMemoria>();
+            services.AddSingleton<CorreosEnMemoria>();
+            services.AddSingleton<IEnviadorCorreo>(proveedor => proveedor.GetRequiredService<CorreosEnMemoria>());
+            services.AddSingleton<IEventosSeguridad>(proveedor => proveedor.GetRequiredService<EventosSeguridadEnMemoria>());
             services.AddSingleton<IEndpointsAdicionales, EndpointsDePrueba>();
             services.AddScoped<IValidator<PruebaValidacionRequest>, PruebaValidacionValidator>();
             services.AddDbContext<PruebasDbContext>(opciones =>

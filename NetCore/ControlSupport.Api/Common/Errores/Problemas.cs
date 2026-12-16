@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ControlSupport.Api.Common.Errores;
@@ -37,6 +38,13 @@ internal static class Problemas
             },
         });
     }
+
+    /// <summary>Error de negocio o de seguridad con un code estable (lo traduce cada cliente).</summary>
+    public static ProblemHttpResult Error(int estado, string codigo, string titulo) =>
+        TypedResults.Problem(
+            statusCode: estado,
+            title: titulo,
+            extensions: new Dictionary<string, object?> { [ClaveCodigo] = codigo });
 
     /// <summary>400 con errores por campo (para que el cliente los muestre junto a cada campo).</summary>
     public static IResult Validacion(IDictionary<string, string[]> errores) =>

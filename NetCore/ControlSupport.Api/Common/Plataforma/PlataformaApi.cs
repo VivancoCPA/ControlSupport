@@ -5,12 +5,18 @@ using ControlSupport.Api.Common.Configuracion;
 using ControlSupport.Api.Common.Endpoints;
 using ControlSupport.Api.Common.Errores;
 using ControlSupport.Api.Common.Idempotencia;
+using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Common.Tiempo;
 using ControlSupport.Api.Common.Validacion;
+using ControlSupport.Api.Features.Autenticacion;
+using ControlSupport.Api.Features.Perfil;
 using ControlSupport.Api.Features.Salud.ObtenerSalud;
 using ControlSupport.Api.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 using Serilog;
@@ -51,6 +57,9 @@ internal static class PlataformaApi
                 opciones, servicios.GetRequiredService<IOptions<OpcionesBaseDatos>>().Value.Default),
             ServiceLifetime.Scoped);
 
+        // Los endpoints reciben el contexto por inyección (uno por petición), creado por la misma fábrica.
+        services.TryAddScoped(servicios => servicios.GetRequiredService<IDbContextFactory<ControlSupportDbContext>>().CreateDbContext());
+
         services.AddHealthChecks().AddDbContextCheck<ControlSupportDbContext>(ObtenerSaludEndpoint.NombreCheckBaseDatos);
         return services;
     }
@@ -65,6 +74,8 @@ internal static class PlataformaApi
         services.Configure<RouteHandlerOptions>(opciones => opciones.ThrowOnBadRequest = true);
 
         services.AddValidacion();
+        services.AddAutenticacionJwt();
+        services.AddAutenticacion();
 
         // Versionado y OpenAPI (design D3, D4).
         services
@@ -111,17 +122,25 @@ internal static class PlataformaApi
 
         services.AddRateLimiter(opciones =>
         {
+            // Límite general por usuario autenticado o, sin sesión, por IP (design D11). Los endpoints públicos
+            // de autenticación quedan fuera: tienen su propia ventana por IP, más estricta.
             opciones.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(contexto =>
             {
-                var limite = contexto.RequestServices.GetRequiredService<IOptions<OpcionesRateLimiting>>().Value.General;
-                // TODO(F0-3): particionar por usuario autenticado; mientras tanto, por IP.
-                var consumidor = contexto.Connection.RemoteIpAddress?.ToString() ?? "desconocido";
-                return RateLimitPartition.GetFixedWindowLimiter(consumidor, _ => new FixedWindowRateLimiterOptions
+                var politica = contexto.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+                if (politica == PoliticaLimiteAutenticacion)
                 {
-                    PermitLimit = limite.LimitePeticiones,
-                    Window = TimeSpan.FromSeconds(limite.VentanaSegundos),
-                    QueueLimit = 0,
-                });
+                    return RateLimitPartition.GetNoLimiter("autenticacion");
+                }
+
+                var limite = contexto.RequestServices.GetRequiredService<IOptions<OpcionesRateLimiting>>().Value.General;
+                var usuarioId = contexto.User.FindFirst(ClaimsSesion.UsuarioId)?.Value;
+                var consumidor = usuarioId is not null ? $"usuario:{usuarioId}" : $"ip:{IpCliente(contexto)}";
+                return VentanaFija(consumidor, limite);
+            });
+            opciones.AddPolicy(PoliticaLimiteAutenticacion, contexto =>
+            {
+                var limite = contexto.RequestServices.GetRequiredService<IOptions<OpcionesRateLimiting>>().Value.Autenticacion;
+                return VentanaFija($"ip:{IpCliente(contexto)}", limite);
             });
             opciones.OnRejected = async (rechazo, _) =>
             {
@@ -143,6 +162,19 @@ internal static class PlataformaApi
         return services;
     }
 
+    /// <summary>Ventana fija por IP de los endpoints públicos de /auth (login, refresh, recuperación).</summary>
+    public const string PoliticaLimiteAutenticacion = "autenticacion";
+
+    private static string IpCliente(HttpContext contexto) => contexto.Connection.RemoteIpAddress?.ToString() ?? "desconocido";
+
+    private static RateLimitPartition<string> VentanaFija(string consumidor, OpcionesLimiteGeneral limite) =>
+        RateLimitPartition.GetFixedWindowLimiter(consumidor, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limite.LimitePeticiones,
+            Window = TimeSpan.FromSeconds(limite.VentanaSegundos),
+            QueueLimit = 0,
+        });
+
     /// <summary>Orden del pipeline: el de cada middleware importa (comentado línea a línea).</summary>
     public static WebApplication UsePlataformaApi(this WebApplication app)
     {
@@ -157,26 +189,30 @@ internal static class PlataformaApi
         app.UseSerilogRequestLogging();
         app.UseRouting();
         app.UseCors();
+        app.UseAuthentication();          // antes del limitador: particiona por usuario autenticado
         app.UseRateLimiter();             // después del routing: respeta DisableRateLimiting del endpoint
+        app.UseAuthorization();           // antes de la idempotencia: una petición rechazada no reserva su clave
         app.UseMiddleware<MiddlewareIdempotencia>();
         return app;
     }
 
     public static WebApplication MapearEndpoints(this WebApplication app)
     {
-        var v1 = app.NewVersionedApi("ControlSupport").MapGroup(PrefijoVersionado).HasApiVersion(1);
+        var v1 = app.NewVersionedApi("ControlSupport").MapGroup(PrefijoVersionado).HasApiVersion(1).ProtegerPorDefecto();
 
         ObtenerSaludEndpoint.Mapear(v1);
+        AutenticacionEndpoints.Mapear(v1);
+        PerfilEndpoints.Mapear(v1);
 
         foreach (var adicionales in app.Services.GetServices<IEndpointsAdicionales>())
         {
             adicionales.Mapear(v1);
         }
 
-        app.MapOpenApi().WithDocumentPerVersion();
+        app.MapOpenApi().WithDocumentPerVersion().AllowAnonymous();
         if (app.Services.GetRequiredService<IOptions<OpcionesDocumentacion>>().Value.HabilitarInterfaz)
         {
-            app.MapScalarApiReference();
+            app.MapScalarApiReference().AllowAnonymous();
         }
 
         return app;

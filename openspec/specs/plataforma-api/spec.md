@@ -88,7 +88,7 @@ Cada endpoint de listado SHALL declarar los valores de `orden` que admite (por e
 - **AND** los datos quedan intactos
 
 ### Requirement: Repetición segura con Idempotency-Key
-Los `POST` marcados como idempotentes SHALL aceptar el header `Idempotency-Key` (1 a 100 caracteres imprimibles; se recomienda un UUID). La primera petición exitosa (2xx) con una clave se procesa una sola vez y su respuesta se conserva durante la retención configurada, por ejemplo 24 horas. La clave se evalúa dentro del ámbito de su consumidor y de la ruta. (ARQUITECTURA §4.2, §5)
+Los `POST` marcados como idempotentes SHALL aceptar el header `Idempotency-Key` (1 a 100 caracteres imprimibles; se recomienda un UUID). La primera petición exitosa (2xx) con una clave se procesa una sola vez y su respuesta se conserva durante la retención configurada, por ejemplo 24 horas. La clave se evalúa dentro del ámbito de su consumidor (el usuario autenticado o, sin autenticación, un ámbito anónimo común) y de la ruta. (ARQUITECTURA §4.2, §5)
 
 #### Scenario: Reenvío de la misma operación
 - **GIVEN** una petición `POST` idempotente con la clave `K` que ya terminó con 201
@@ -100,6 +100,11 @@ Los `POST` marcados como idempotentes SHALL aceptar el header `Idempotency-Key` 
 - **GIVEN** una petición idempotente con la clave `K` que ya terminó
 - **WHEN** el consumidor envía la clave `K` con un cuerpo distinto
 - **THEN** la API responde 422 con `code` `CLAVE_IDEMPOTENCIA_REUTILIZADA` y no ejecuta la operación
+
+#### Scenario: Misma clave de dos usuarios distintos
+- **GIVEN** el usuario A completó una petición idempotente con la clave `K`
+- **WHEN** el usuario B envía a la misma ruta una petición con la clave `K`
+- **THEN** la API procesa la petición de B como nueva y le devuelve su propia respuesta, sin el header `Idempotent-Replayed`
 
 #### Scenario: Peticiones concurrentes con la misma clave
 - **WHEN** dos peticiones con la clave `K` llegan al mismo tiempo
@@ -137,7 +142,7 @@ La API SHALL permitir peticiones de navegador con credenciales solo desde los or
 - **THEN** la respuesta no incluye `Access-Control-Allow-Origin`
 
 ### Requirement: Límite de peticiones por consumidor
-La API SHALL limitar la cantidad de peticiones por consumidor (dirección IP mientras no haya identidad) en una ventana de tiempo, con el límite y la ventana definidos en configuración. Al superarlo MUST responder 429 con `code` `LIMITE_PETICIONES_EXCEDIDO` y el header `Retry-After`. El endpoint de salud queda exento. (RNF-14; ARQUITECTURA §2.1)
+La API SHALL limitar la cantidad de peticiones por consumidor en una ventana de tiempo, con el límite y la ventana definidos en configuración. El consumidor es el usuario autenticado y, para las peticiones sin autenticación, la dirección IP. Al superarlo MUST responder 429 con `code` `LIMITE_PETICIONES_EXCEDIDO` y el header `Retry-After`. El endpoint de salud queda exento. (RNF-14; ARQUITECTURA §2.1)
 
 #### Scenario: Consumidor dentro del límite
 - **GIVEN** un límite configurado de N peticiones por ventana
@@ -152,6 +157,11 @@ La API SHALL limitar la cantidad de peticiones por consumidor (dirección IP mie
 #### Scenario: Otro consumidor no se ve afectado
 - **GIVEN** un consumidor A que superó el límite
 - **WHEN** un consumidor B con otra IP envía una petición
+- **THEN** la petición de B se procesa normalmente
+
+#### Scenario: Usuarios distintos detrás de la misma IP
+- **GIVEN** dos usuarios autenticados que llegan desde la misma IP y el usuario A superó el límite general
+- **WHEN** el usuario B envía una petición autenticada
 - **THEN** la petición de B se procesa normalmente
 
 ### Requirement: Transporte seguro fuera de desarrollo
@@ -225,3 +235,12 @@ Cada integración al repositorio SHALL ejecutar de forma automática la compilac
 #### Scenario: Cambio correcto
 - **WHEN** se integra un cambio que compila, está formateado y pasa el lint y las pruebas
 - **THEN** la verificación automática termina sin errores
+
+### Requirement: Límite estricto en los endpoints de autenticación
+Los endpoints de autenticación (login, renovación, cierre de sesión, recuperación y restablecimiento de contraseña) SHALL tener un límite de peticiones propio por dirección IP, más estricto que el general y también configurable, que no consume el límite general. Al superarlo MUST responder 429 con `code` `LIMITE_PETICIONES_EXCEDIDO` y el header `Retry-After`. (RNF-14; ARQUITECTURA §2.1)
+
+#### Scenario: Límite estricto de autenticación
+- **GIVEN** un límite de autenticación configurado de M peticiones por ventana, menor que el general
+- **WHEN** una IP envía M+1 intentos de login dentro de la ventana
+- **THEN** el intento M+1 recibe 429 con `code` `LIMITE_PETICIONES_EXCEDIDO` y el header `Retry-After`
+- **AND** las peticiones autenticadas de otros usuarios desde otras IP no se ven afectadas

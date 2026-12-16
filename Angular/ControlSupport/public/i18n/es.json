@@ -1,0 +1,104 @@
+{
+  "common": {
+    "appName": "Control de Inventario IT",
+    "actions": {
+      "close": "Cerrar"
+    }
+  },
+  "layout": {
+    "openMenu": "Abrir menú",
+    "closeMenu": "Cerrar menú",
+    "userMenu": "Menú de usuario",
+    "navigation": "Navegación principal",
+    "nav": {
+      "inicio": "Inicio"
+    },
+    "changeContext": "Cambiar empresa o sede",
+    "logout": "Cerrar sesión"
+  },
+  "inicio": {
+    "title": "Bienvenido",
+    "subtitle": "Sistema de inventario y soporte IT"
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Oscuro"
+  },
+  "language": {
+    "label": "Idioma",
+    "es": "Español",
+    "en": "English"
+  },
+  "fechas": {
+    "invalida": "Fecha inválida",
+    "abrirCalendario": "Abrir calendario",
+    "placeholderFecha": "dd/mm/aaaa",
+    "placeholderFechaHora": "dd/mm/aaaa hh:mm",
+    "mesAnterior": "Mes anterior",
+    "mesSiguiente": "Mes siguiente"
+  },
+  "errors": {
+    "VALIDACION_FALLIDA": "Revisa los datos ingresados: hay campos inválidos.",
+    "RECURSO_NO_ENCONTRADO": "No se encontró el recurso solicitado.",
+    "ERROR_INTERNO": "Ocurrió un error en el servidor. Inténtalo de nuevo.",
+    "LIMITE_PETICIONES_EXCEDIDO": "Demasiadas peticiones. Espera un momento e inténtalo de nuevo.",
+    "VERSION_API_NO_SOPORTADA": "La versión de la API no es compatible con esta aplicación.",
+    "CLAVE_IDEMPOTENCIA_REUTILIZADA": "La operación ya se envió con otros datos. Recarga e inténtalo de nuevo.",
+    "OPERACION_EN_PROCESO": "La operación ya se está procesando. Espera un momento.",
+    "DESCONOCIDO": "Ocurrió un error inesperado.",
+    "SIN_CONEXION": "No hay conexión con el servidor.",
+    "NO_AUTENTICADO": "Inicia sesión para continuar.",
+    "ACCESO_DENEGADO": "No tienes permiso para realizar esta acción.",
+    "CREDENCIALES_INVALIDAS": "Correo o contraseña incorrectos, o la cuenta está bloqueada temporalmente.",
+    "SESION_INVALIDA": "Tu sesión no es válida. Inicia sesión nuevamente.",
+    "CONTEXTO_NO_PERMITIDO": "No tienes acceso a esa empresa o sede.",
+    "TOKEN_RECUPERACION_INVALIDO": "El enlace para restablecer la contraseña no es válido o ya venció.",
+    "traceId": "Código de rastreo: {{traceId}}"
+  },
+  "auth": {
+    "login": {
+      "title": "Iniciar sesión",
+      "email": "Correo electrónico",
+      "password": "Contraseña",
+      "submit": "Ingresar",
+      "forgotPassword": "Olvidé mi contraseña"
+    },
+    "context": {
+      "title": "Elige dónde trabajar",
+      "description": "Tienes acceso a varias empresas o sedes. Puedes cambiarla después desde el menú de usuario.",
+      "submit": "Continuar",
+      "changed": "Ahora trabajas en {{empresa}} · {{sede}}."
+    },
+    "forgot": {
+      "title": "Recuperar contraseña",
+      "description": "Escribe tu correo y te enviaremos un enlace para elegir una contraseña nueva.",
+      "submit": "Enviar enlace",
+      "sent": "Si el correo pertenece a una cuenta activa, recibirás un enlace para restablecer la contraseña.",
+      "backToLogin": "Volver a iniciar sesión"
+    },
+    "reset": {
+      "title": "Elegir una contraseña nueva",
+      "newPassword": "Contraseña nueva",
+      "confirmPassword": "Repite la contraseña",
+      "submit": "Guardar contraseña",
+      "success": "Contraseña actualizada. Ya puedes iniciar sesión.",
+      "invalidLink": "El enlace no es válido o ya venció.",
+      "requestNew": "Pedir un enlace nuevo"
+    },
+    "validation": {
+      "emailRequired": "Escribe tu correo.",
+      "emailInvalid": "El correo no tiene un formato válido.",
+      "passwordRequired": "Escribe la contraseña.",
+      "minLength": "Debe tener al menos {{min}} caracteres.",
+      "maxLength": "Debe tener como máximo {{max}} caracteres.",
+      "uppercase": "Debe incluir una letra mayúscula.",
+      "lowercase": "Debe incluir una letra minúscula.",
+      "digit": "Debe incluir un número.",
+      "mismatch": "Las contraseñas no coinciden.",
+      "notAllowed": "Esa contraseña no está permitida (por ejemplo, no puede ser igual al correo)."
+    },
+    "sessionExpired": "Tu sesión venció. Inicia sesión nuevamente."
+  }
+}

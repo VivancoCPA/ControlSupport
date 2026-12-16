@@ -11,7 +11,7 @@ Este catálogo fija los **nombres de capability** que se usan en `openspec/specs
 | :--- | :--- | :--- | :--- | :--- |
 | `plataforma-api` | Convenciones de la API: versionado `/api/v1`, OpenAPI, ProblemDetails con `code`, paginación, `Idempotency-Key`, CORS, rate limiting, health check, configuración externa | RNF-13, RNF-14, RNF-15; ARQUITECTURA §4.2, §4.5 | F0-1 | — |
 | `interfaz-base` | Shell web: layout, tema claro/oscuro persistente, idioma es/en, formato de fecha `dd/MM/yyyy`, toasts, configuración en tiempo de ejecución | RNF-04, RNF-09..13; HU-UI-01..04; GUIA_FRONTEND | F0-2 | F0-3, F4-4 |
-| `autenticacion` | Login, bloqueo por intentos, recuperación de contraseña, JWT + refresh rotativo, logout, cambio de contexto empresa/sede | RF-SEG-01..03, RF-SEG-09; HU-SEG-01..03; DIAGRAMAS §11 | F0-3 | F5-2 |
+| `autenticacion` | Login, bloqueo por intentos, recuperación de contraseña, JWT + refresh rotativo, logout, cambio de contexto empresa/sede | RF-SEG-01..03, RF-SEG-09; HU-SEG-01..03; DIAGRAMAS §11 | F0-3 | F0-6, F5-2 |
 | `control-acceso` | Matriz RBAC por rol y empresa, aislamiento entre empresas, excepción de lectura entre vinculadas | SRS §2.1, §3.2; RF-SEG-04 | F0-4 | F2-7 (lectura entre vinculadas), F3-2 (Aprobador Gerencial) |
 | `auditoria` | Registro inmutable de quién, cuándo, desde dónde y qué cambió | RNF-01 | F0-4 | — |
 | `organizacion` | Empresas, locations, vínculos entre empresas, áreas operativas, centros de costo | SRS §2, §4.2; HU-ADM-01 | F0-5 | — |

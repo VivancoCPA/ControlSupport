@@ -3,6 +3,7 @@ using ControlSupport.Api.Common.Endpoints;
 using ControlSupport.Api.Common.Errores;
 using ControlSupport.Api.Common.Idempotencia;
 using ControlSupport.Api.Common.Paginacion;
+using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Common.Validacion;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
@@ -20,7 +21,9 @@ internal sealed class EndpointsDePrueba : IEndpointsAdicionales
 
     public void Mapear(RouteGroupBuilder v1)
     {
-        var pruebas = v1.MapGroup("/pruebas");
+        // Contratos de la plataforma sin sesión (como en F0-1); los escenarios por usuario usan /pruebas-protegidas.
+        var pruebas = v1.MapGroup("/pruebas").AllowAnonymous();
+        MapearProtegidos(v1.MapGroup("/pruebas-protegidas"));
 
         pruebas.MapGet("/error", IResult () => throw new InvalidOperationException(MensajeSecreto));
 
@@ -65,7 +68,25 @@ internal sealed class EndpointsDePrueba : IEndpointsAdicionales
             })
             .ConIdempotencia();
     }
+
+    private static void MapearProtegidos(RouteGroupBuilder protegidos)
+    {
+        protegidos.MapGet("/yo", (UsuarioActual usuario) =>
+            TypedResults.Ok(new PruebaUsuarioResponse(usuario.Id, usuario.Email, usuario.EmpresaId, usuario.LocationId, usuario.Roles)));
+
+        protegidos.MapGet("/solo-admin", () => TypedResults.NoContent())
+            .RequireAuthorization(ConfiguracionAutenticacion.PoliticaSoloAdminSistema);
+
+        protegidos.MapPost("/operaciones", (PruebaOperacionRequest request, ContadorEjecuciones contador) =>
+            {
+                var ejecucion = contador.Incrementar();
+                return TypedResults.Created($"/api/v1/pruebas-protegidas/operaciones/{ejecucion}", new PruebaOperacionResponse(ejecucion, request.Valor));
+            })
+            .ConIdempotencia();
+    }
 }
+
+public sealed record PruebaUsuarioResponse(Guid Id, string Email, Guid EmpresaId, Guid LocationId, IReadOnlyList<string> Roles);
 
 public sealed record PruebaValidacionRequest(string? Nombre, int Cantidad);
 

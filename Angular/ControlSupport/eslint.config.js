@@ -42,6 +42,22 @@ module.exports = defineConfig([
     },
   },
   {
+    // Componentes helm de spartan/ui generados por @spartan-ng/cli (código propio, design §7):
+    // conservan el prefijo "hlm" y los alias de inputs de spartan para poder actualizarlos desde el origen.
+    files: ['src/app/shared/ui/**/*.ts'],
+    rules: {
+      '@angular-eslint/directive-selector': [
+        'error',
+        { type: 'attribute', prefix: ['hlm', 'brn'], style: 'camelCase' },
+      ],
+      '@angular-eslint/component-selector': [
+        'error',
+        { type: 'element', prefix: ['hlm', 'brn'], style: 'kebab-case' },
+      ],
+      '@angular-eslint/no-input-rename': 'off',
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},

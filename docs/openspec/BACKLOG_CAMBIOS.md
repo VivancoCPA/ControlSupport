@@ -80,8 +80,9 @@ openspec list --json                               # opcional: confirma que la r
 
 ### F0-6 `agregar-usuarios-y-colaboradores`
 - **Objetivo:** administración de usuarios y de roles por empresa, y maestro de colaboradores (con o sin cuenta). Al marcar un cese con bienes a cargo, se **registra el hecho**; la alerta se conecta en F1-6 y la verificación real de bienes, en F2-4.
-- **Capabilities:** New `usuarios-colaboradores`.
-- **Fuentes:** RF-SEG-05..07; HU-ADM-02, HU-ADM-03; MODELO_DATOS §2.
+  - **Contraseña inicial obligatoria de cambiar** (brecha detectada al probar F0-3): todo usuario creado por un Admin, y el Admin de la semilla, queda marcado con `debe_cambiar_contrasena`. Después de iniciar sesión, la web lo lleva a una pantalla de cambio de contraseña y la API rechaza los demás endpoints protegidos (con un `code` estable) hasta que la cambie. El cambio revoca las demás sesiones.
+- **Capabilities:** New `usuarios-colaboradores`; Modified `autenticacion` (contraseña inicial obligatoria de cambiar).
+- **Fuentes:** RF-SEG-05..07; HU-ADM-02, HU-ADM-03; MODELO_DATOS §2; revisión de F0-3 (2026-12-16).
 - **Depende de:** F0-5.
 
 ### F0-7 `agregar-parametros-sistema`

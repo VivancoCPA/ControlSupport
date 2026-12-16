@@ -3,6 +3,8 @@
 #   docker compose -f deploy/docker-compose.yml up -d --build
 # Solo la base para desarrollo local:
 #   docker compose -f deploy/docker-compose.yml up -d db
+# Con Mailpit (perfil dev) para ver los correos en http://localhost:8025:
+#   docker compose -f deploy/docker-compose.yml --profile dev up -d db correo
 name: controlsupport
 
 services:
@@ -47,6 +49,24 @@ services:
       Cors__OrigenesPermitidos__0: ${WEB_ORIGEN:?Definir WEB_ORIGEN en deploy/.env}
       ProxyConfiable__Redes__0: ${PROXY_RED:-172.16.0.0/12}
       Documentacion__HabilitarInterfaz: ${API_DOCUMENTACION:-false}
+      Jwt__ClaveFirma: ${JWT_CLAVE_FIRMA:?Definir JWT_CLAVE_FIRMA en deploy/.env}
+      Web__UrlBase: ${WEB_URL_BASE:?Definir WEB_URL_BASE en deploy/.env}
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Puerto: ${SMTP_PUERTO:-587}
+      Smtp__Usuario: ${SMTP_USUARIO:-}
+      Smtp__Contrasena: ${SMTP_CONTRASENA:-}
+      Smtp__Seguridad: ${SMTP_SEGURIDAD:-StartTls}
+      Smtp__Remitente: ${SMTP_REMITENTE:-}
+      Semilla__Habilitada: ${SEMILLA_HABILITADA:-true}
+      Semilla__Empresa__Ruc: ${SEMILLA_EMPRESA_RUC:-}
+      Semilla__Empresa__RazonSocial: ${SEMILLA_EMPRESA_RAZON_SOCIAL:-}
+      Semilla__Empresa__NombreCorto: ${SEMILLA_EMPRESA_NOMBRE_CORTO:-}
+      Semilla__Sede__Codigo: ${SEMILLA_SEDE_CODIGO:-}
+      Semilla__Sede__Nombre: ${SEMILLA_SEDE_NOMBRE:-}
+      Semilla__Sede__TipoSede: ${SEMILLA_SEDE_TIPO:-}
+      Semilla__Admin__Email: ${SEMILLA_ADMIN_EMAIL:-}
+      Semilla__Admin__NombreCompleto: ${SEMILLA_ADMIN_NOMBRE:-}
+      Semilla__Admin__Contrasena: ${SEMILLA_ADMIN_CONTRASENA:-}
     depends_on:
       db:
         condition: service_healthy
@@ -65,6 +85,15 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    restart: unless-stopped
+
+  # Solo para desarrollo y pruebas (perfil dev): captura los correos sin enviarlos. Bandeja en http://localhost:8025.
+  correo:
+    image: axllent/mailpit:v1.27
+    profiles: [dev]
+    ports:
+      - "127.0.0.1:${CORREO_PUERTO_WEB:-8025}:8025"
+      - "127.0.0.1:${CORREO_PUERTO_SMTP:-1025}:1025"
     restart: unless-stopped
 
 volumes:

@@ -48,3 +48,6 @@ Thumbs.db
 
 # Extensión GitHub Copilot App Modernization (local)
 .github/modernize/
+
+# CachÃ© del generador de spartan (@spartan-ng/cli usa Nx)
+/.nx/

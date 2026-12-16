@@ -40,6 +40,44 @@ public sealed class BaseDatosFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _contenedor.DisposeAsync();
 
+    /// <summary>
+    /// Una base nueva en el mismo servidor, con los permisos del script de roles y migrada: para las pruebas
+    /// que necesitan partir de tablas vacías. Devuelve su cadena de conexión con el rol de la aplicación.
+    /// </summary>
+    public async Task<string> CrearBaseMigradaAsync()
+    {
+        var nombre = $"controlsupport_{Guid.NewGuid():N}";
+        await using (var conexion = new NpgsqlConnection(CadenaSuperusuario))
+        {
+            await conexion.OpenAsync();
+            // El nombre lo genera la prueba (no viene de un usuario): el DDL no admite parámetros.
+            await new NpgsqlCommand($"CREATE DATABASE {nombre}", conexion).ExecuteNonQueryAsync();
+        }
+
+        var cadenaSuperusuario = new NpgsqlConnectionStringBuilder(CadenaSuperusuario) { Database = nombre }.ConnectionString;
+        await using (var conexion = new NpgsqlConnection(cadenaSuperusuario))
+        {
+            await conexion.OpenAsync();
+            await new NpgsqlCommand(
+                """
+                ALTER SCHEMA public OWNER TO controlsupport_migraciones;
+                REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+                GRANT USAGE ON SCHEMA public TO controlsupport_app;
+                ALTER DEFAULT PRIVILEGES FOR ROLE controlsupport_migraciones IN SCHEMA public
+                  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO controlsupport_app;
+                ALTER DEFAULT PRIVILEGES FOR ROLE controlsupport_migraciones IN SCHEMA public
+                  GRANT USAGE, SELECT ON SEQUENCES TO controlsupport_app;
+                """, conexion).ExecuteNonQueryAsync();
+        }
+
+        await using (var contexto = CrearContexto(new NpgsqlConnectionStringBuilder(CadenaMigraciones) { Database = nombre }.ConnectionString))
+        {
+            await contexto.Database.MigrateAsync();
+        }
+
+        return new NpgsqlConnectionStringBuilder(CadenaApp) { Database = nombre }.ConnectionString;
+    }
+
     public static ControlSupportDbContext CrearContexto(string cadenaConexion)
     {
         var opciones = new DbContextOptionsBuilder<ControlSupportDbContext>();

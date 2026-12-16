@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using ControlSupport.Api.Common.Configuracion;
 using ControlSupport.Api.Common.Errores;
+using ControlSupport.Api.Common.Seguridad;
 using ControlSupport.Api.Common.Tiempo;
 using ControlSupport.Api.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,7 @@ public static class IdempotenciaExtensiones
 /// </summary>
 internal sealed class MiddlewareIdempotencia(RequestDelegate siguiente)
 {
-    // TODO(F0-3): usar el usuario o el cliente de API autenticado como ámbito.
+    // La misma clave de dos usuarios son dos operaciones distintas (design D11).
     private const string AmbitoAnonimo = "anonimo";
     private const int LongitudMaximaClave = 100;
 
@@ -65,7 +66,7 @@ internal sealed class MiddlewareIdempotencia(RequestDelegate siguiente)
         var registro = new RegistroIdempotencia
         {
             Id = Guid.CreateVersion7(),
-            Ambito = AmbitoAnonimo,
+            Ambito = contexto.User.FindFirst(ClaimsSesion.UsuarioId)?.Value is { } usuarioId ? $"usuario:{usuarioId}" : AmbitoAnonimo,
             Metodo = contexto.Request.Method,
             Ruta = contexto.Request.Path.Value ?? "",
             Clave = clave,

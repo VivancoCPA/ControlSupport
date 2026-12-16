@@ -64,7 +64,7 @@ features/solicitudes/
 | Botón primario casi negro (uno por vista) | Se respeta: una acción primaria por pantalla y las demás como botón secundario con borde fino. |
 | Tipografía Haas (licenciada) | **Inter** (variable, open source), que es el sustituto que indica el propio documento. |
 | Sin colores de alerta | Se agregan **advertencia** (mostaza) y **peligro** (coral) derivados de la paleta *signature*, para los estados y las alertas. |
-| Solo tema claro | Se define un **tema oscuro** derivado (§3.3). **Debe validarlo el equipo de diseño.** |
+| Solo tema claro | Se define un **tema oscuro** derivado (§3.3). **Debe validarlo el equipo de diseño.** TODO: pendiente de esa validación (la paleta de §3.2 se implementó tal cual en F0-2). |
 
 ### 3.2 Tokens (variables CSS con los nombres de shadcn, para que spartan/helm los use directamente)
 ```css
@@ -181,6 +181,9 @@ features/solicitudes/
   * Fecha y hora: ISO 8601 en UTC, convertida desde `America/Lima` con `@date-fns/tz`.
 * Para mostrar fechas se usa el pipe `fechaLocal`, **nunca** el `DatePipe` sin formato explícito.
 * Los formatos se leen de `config.json` (`dateFormat`, `timeZone`).
+* **Valor del control de `<app-date-input>`:** es directamente el valor de la API (`yyyy-MM-dd`, o el instante UTC `yyyy-MM-ddTHH:mm:ssZ` si lleva `conHora`), o `null`. El formulario envía `form.value` sin conversiones. Una fecha inexistente o incompleta deja el error `{ fechaInvalida: true }`.
+* La hora se escribe siempre como `HH:mm` (24 h); `config.json` solo define el formato de la fecha (`dateFormat`).
+* Los nombres de meses y días del calendario salen de `Intl` en el idioma activo; la semana empieza el lunes.
 
 ## 6. Toasts
 * `ToastService` (sobre `hlm-sonner`) expone `success`, `error`, `warning` e `info`. El texto llega como una clave de i18n.
@@ -188,6 +191,10 @@ features/solicitudes/
 * **Cuándo no usarlos:** para los errores de validación de un campo, que se muestran **debajo del campo**. Tampoco se usan `alert()` ni `confirm()`: las confirmaciones destructivas usan el `AlertDialog` de spartan.
 * El interceptor de errores convierte un ProblemDetails en un toast `error` con `errors.<code>`. Si el error no se reconoce, muestra un mensaje genérico.
 * Duración: `toastDurationMs` de la configuración. Los errores permanecen hasta que el usuario los cierra.
+* Si el `code` no tiene traducción, o la respuesta no es un ProblemDetails, se muestra `errors.DESCONOCIDO`; si no hubo respuesta del servidor, `errors.SIN_CONEXION`. En los errores 5xx se agrega el `traceId` (`errors.traceId`) para que el usuario pueda reportarlo.
+* Tokens de `HttpContext` (`core/errores/contexto-errores.ts`):
+  * `GESTIONAR_VALIDACION_EN_PANTALLA`: la pantalla muestra junto a cada campo los errores de `VALIDACION_FALLIDA` (los obtiene con `getFieldErrors(error)`), y el interceptor no muestra el toast para ese código. Los demás códigos siguen mostrando toast.
+  * `SIN_AVISO_DE_ERROR`: la petición no muestra ningún toast (por ejemplo, la carga de las traducciones).
 
 ## 7. Configuración
 Toda variable de entorno o comportamiento proviene de `public/config/config.json` (ver `ARQUITECTURA.md` §4.5) mediante `AppConfigService`. **Prohibido** escribir URLs, puertos o plazos en el código.
@@ -207,9 +214,11 @@ export interface AppConfig {
 ```
 
 ## 8. Autenticación en el cliente
-* El access token se guarda **solo en memoria** (`AuthStore`, con signals). Al recargar la página, la sesión se recupera llamando a `/auth/refresh`, que usa la cookie HttpOnly.
-* `authInterceptor` agrega `Authorization: Bearer`. Ante un 401, hace un único refresh concurrente compartido y reintenta la petición.
-* Los guards `authGuard` y `roleGuard('JEFATURA_IT')` protegen las rutas. Ocultar un botón en la interfaz **no** reemplaza la validación del backend.
+* El access token se guarda **solo en memoria** (`AuthStore` en `core/auth/`, con signals). Al arrancar, el initializer llama a `restoreSession()` (un `/auth/refresh` con la cookie HttpOnly, sin avisos) y, si hay sesión, aplica las preferencias del perfil. Así los guards deciden con el estado ya resuelto.
+* Orden de interceptores: `withInterceptors([erroresApiInterceptor, authInterceptor])`. El de errores es el **externo**: ve el resultado final después del reintento e **ignora los 401**. `authInterceptor` agrega `Authorization: Bearer` solo a las URL de la API. Ante un 401, hace **una sola** renovación compartida por todas las peticiones (`AuthStore.refresh()`) y reintenta cada una **una vez**. Si la renovación falla, `AuthStore` limpia la sesión, muestra `auth.sessionExpired` y navega a `/login?returnUrl=…`. Las peticiones de `/auth/*` llevan `SIN_RENOVACION_DE_SESION` y no se renuevan.
+* Guards (`canMatch`): `authGuard` (shell y `/contexto`) e `invitadoGuard` (`/login`, `/recuperar-contrasena`, `/restablecer-contrasena`). La URL de retorno pasa por `safeReturnUrl()`: solo rutas internas que empiezan con `/` y no con `//`. `roleGuard('JEFATURA_IT')` queda para F0-4. Ocultar un botón en la interfaz **no** reemplaza la validación del backend.
+* Tema e idioma se cambian con `PreferenciasUsuarioService`: guarda en `localStorage` y, con sesión, también en el perfil (`PUT /perfil/preferencias`).
+* En las pruebas, `provideTestSession()` (`core/auth/auth.testing.ts`) arranca con una sesión ya restaurada sin HTTP.
 
 ## 9. Lint y formato
 * `angular-eslint` (recomendado + plantillas + accesibilidad), `@typescript-eslint/strict`, `no-explicit-any` como error y `eslint-config-prettier`.

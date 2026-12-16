@@ -332,17 +332,25 @@ sequenceDiagram
     W->>A: GET /api/v1/... con Authorization Bearer
     A-->>W: 401 token expirado
     W->>A: POST /api/v1/auth/refresh (cookie)
-    A->>D: Validar hash, rotar token, revocar el anterior
+    A->>D: Bloquear la fila (FOR UPDATE) y validar el hash
     alt Token válido
+        A->>D: Rotar: token nuevo con la misma familia y el mismo contexto, el anterior ROTADO
         A-->>W: Nuevo access token + nueva cookie
         W->>A: Reintentar la petición original
         A-->>W: 200
+    else Rotado hace menos de la ventana de gracia (otra pestaña)
+        A-->>W: 401 sin revocar la familia ni borrar la cookie
     else Token reutilizado o vencido
-        A->>D: Revocar toda la familia
-        A-->>W: 401
-        W-->>U: Redirigir a login
+        A->>D: Revocar toda la familia (reutilización)
+        A-->>W: 401 y cookie borrada
+        W-->>U: Aviso de sesión vencida y login con returnUrl
     end
 ```
+
+Notas:
+- Varias peticiones con 401 a la vez comparten **una sola** renovación; cada una se reintenta una vez.
+- La **ventana de gracia** (`Autenticacion:SegundosGraciaRotacion`, 10 s) evita cerrar la sesión cuando dos pestañas renuevan con el mismo token casi al mismo tiempo.
+- El refresh token guarda la empresa y la sede: después de `POST /api/v1/auth/contexto`, la renovación **conserva el contexto elegido**. Si ese contexto ya no está disponible, se usa el de por defecto.
 
 ## 12. Sincronización sin conexión
 ```mermaid
